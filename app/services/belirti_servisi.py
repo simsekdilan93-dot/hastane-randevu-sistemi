@@ -9,6 +9,9 @@
 """
 from __future__ import annotations
 
+from datetime import datetime
+from typing import Callable
+
 from app.core import dogrulama as d
 from app.core.hatalar import DogrulamaHatasi
 from app.data.repositories import (AiGunluguRepository, BelirtiKaydiRepository, BelirtiRepository,
@@ -22,8 +25,10 @@ from app.services.yonlendirme import (HibritYonlendirici, KuralTabanliYonlendiri
 
 class BelirtiServisi:
     def __init__(self, db: Veritabani, kural: KuralTabanliYonlendirici | None = None,
-                 ai_yonlendirici: HibritYonlendirici | None = None):
+                 ai_yonlendirici: HibritYonlendirici | None = None,
+                 saat: Callable[[], datetime] = datetime.now):
         self.db = db
+        self.saat = saat  # kayıt zamanı da enjekte edilen saatten gelir (randevularla tutarlı, test edilebilir)
         self.kural = kural or KuralTabanliYonlendirici()
         self.ai_yonlendirici = ai_yonlendirici  # None ise yapay zekâ kapalı
 
@@ -69,7 +74,7 @@ class BelirtiServisi:
                              secili_belirti_idleri=secili, onerilen_bolum_id=sonuc.bolum_id,
                              yontem=sonuc.yontem.value, guven=sonuc.guven,
                              gerekce=sonuc.gerekce + (f" [{sonuc.uyari_notu}]" if sonuc.uyari_notu else ""),
-                             acil_uyari=sonuc.acil_uyari)
+                             acil_uyari=sonuc.acil_uyari, olusturma=self.saat())
         with self.db.islem() as bag:                                               # B4
             BelirtiKaydiRepository(bag).ekle(kayit)
             ai_kaydi = self.ai_yonlendirici.ai.son_kayit if yonlendirici is self.ai_yonlendirici else None

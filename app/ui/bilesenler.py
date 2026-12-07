@@ -104,3 +104,15 @@ def dikey_cubuk_grafik(veriler: list[tuple[str, int]], renk=ANA_RENK, yukseklik:
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.END, spacing=2))
     return ft.Row(sutunlar, alignment=ft.MainAxisAlignment.SPACE_AROUND,
                   vertical_alignment=ft.CrossAxisAlignment.END, scroll=ft.ScrollMode.AUTO)
+
+
+def adim(numara: int, metin: str, alt: str | None = None) -> ft.Control:
+    """Adım adım akışlarda numaralı başlık (ör. "1  Bölüm seçin")."""
+    yazi: list[ft.Control] = [ft.Text(metin, size=17, weight=ft.FontWeight.BOLD)]
+    if alt:
+        yazi.append(ft.Text(alt, size=13, color=ft.Colors.ON_SURFACE_VARIANT))
+    return ft.Row([
+        ft.Container(ft.Text(str(numara), color=ft.Colors.ON_PRIMARY, weight=ft.FontWeight.BOLD),
+                     width=30, height=30, border_radius=15, bgcolor=ft.Colors.PRIMARY, alignment=ft.Alignment.CENTER),
+        ft.Column(yazi, spacing=0, expand=True),
+    ], spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER)

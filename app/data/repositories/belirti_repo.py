@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from app.data.repositories.base import BaseRepository, dt_oku
+from app.data.repositories.base import BaseRepository, dt_oku, dt_yaz_sn
 from app.models import Belirti, BelirtiKaydi
 
 
@@ -58,10 +58,12 @@ class BelirtiKaydiRepository(BaseRepository[BelirtiKaydi]):
 
     def ekle(self, k: BelirtiKaydi) -> BelirtiKaydi:
         k.id = self._calistir(
+            # olusturma verilmezse veritabanının varsayılanı (yerel saat) kullanılır
             "INSERT INTO belirti_kaydi (hasta_id, serbest_metin, siddet, sure_gun, onerilen_bolum_id,"
-            " yontem, guven, gerekce, acil_uyari) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " yontem, guven, gerekce, acil_uyari, olusturma)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%d %H:%M:%S', 'now', 'localtime')))",
             (k.hasta_id, k.serbest_metin, k.siddet, k.sure_gun, k.onerilen_bolum_id, k.yontem,
-             round(k.guven, 3), k.gerekce, int(k.acil_uyari))).lastrowid
+             round(k.guven, 3), k.gerekce, int(k.acil_uyari), dt_yaz_sn(k.olusturma))).lastrowid
         for belirti_id in dict.fromkeys(k.secili_belirti_idleri):  # tekrarları at, sırayı koru
             self._calistir("INSERT INTO belirti_kaydi_belirti (belirti_kaydi_id, belirti_id) VALUES (?, ?)",
                            (k.id, belirti_id))

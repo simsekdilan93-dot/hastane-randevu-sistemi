@@ -21,6 +21,18 @@ class AnaSayfaGorunumu(Gorunum):
                                              on_click=lambda e: self.app.git(rota)), padding=4),
                             col={"xs": 12, "md": 6})
 
+    def _buyuk_secenek(self, metin, alt, ikon, rota, birincil=False) -> ft.Control:
+        renk = ft.Colors.ON_PRIMARY if birincil else None
+        return ft.Container(
+            ft.Container(ft.Row([
+                ft.Icon(ikon, size=40, color=renk or ft.Colors.PRIMARY),
+                ft.Column([ft.Text(metin, size=16, weight=ft.FontWeight.BOLD, color=renk),
+                           ft.Text(alt, size=13, color=renk or ft.Colors.ON_SURFACE_VARIANT)], spacing=2, expand=True),
+                ft.Icon(ft.Icons.ARROW_FORWARD, color=renk),
+            ], spacing=16), padding=20, border_radius=16, ink=True, on_click=lambda e: self.app.git(rota),
+                bgcolor=ft.Colors.PRIMARY if birincil else ft.Colors.SURFACE_CONTAINER_HIGH),
+            col={"xs": 12, "md": 6})
+
     def olustur(self) -> ft.Control:
         a = self.aktor
         ogeler: list[ft.Control] = [baslik(f"Merhaba, {a.ad}", tarih_metni(date.today()))]
@@ -29,22 +41,26 @@ class AnaSayfaGorunumu(Gorunum):
             simdi = datetime.now()
             yaklasan = sorted([r for r in randevular if r.durum.aktif_mi and r.baslangic >= simdi],
                               key=lambda r: r.baslangic)
+            ogeler.append(ft.Text("Ne yapmak istersiniz?", size=18, weight=ft.FontWeight.W_600))
+            ogeler.append(ft.ResponsiveRow([
+                self._buyuk_secenek("Hangi bölüme gideceğimi bilmiyorum",
+                                    "Şikâyetinizi yazın, size uygun bölümü önerelim.",
+                                    ft.Icons.HEALING, "/belirti", birincil=True),
+                self._buyuk_secenek("Bölümü biliyorum, randevu almak istiyorum",
+                                    "Bölüm, gün ve saat seçerek randevu alın.",
+                                    ft.Icons.EVENT_AVAILABLE, "/randevu-al"),
+            ], spacing=12, run_spacing=12))
+            ogeler.append(ft.Text("Yaklaşan randevunuz", size=18, weight=ft.FontWeight.W_600))
             if yaklasan:
                 r = yaklasan[0]
                 ogeler.append(kart(ft.Column([
-                    ft.Text("Yaklaşan randevunuz", color=ft.Colors.ON_SURFACE_VARIANT),
                     ft.Text(f"{tarih_metni(r.baslangic)} · {r.baslangic:%H:%M}", size=18, weight=ft.FontWeight.BOLD),
                     ft.Row([ft.Text(f"{r.bolum_adi} — {r.personel_adi}", expand=True), rozet(r.durum.value)]),
-                ]), renk=ft.Colors.PRIMARY_CONTAINER))
+                    ft.TextButton(f"Tüm randevularım ({len(yaklasan)})", icon=ft.Icons.CHEVRON_RIGHT,
+                                  on_click=lambda e: self.app.git("/randevularim")),
+                ], spacing=6), renk=ft.Colors.PRIMARY_CONTAINER))
             else:
-                ogeler.append(bilgi_kutusu("Yaklaşan randevunuz yok. Şikâyetinizi yazarak size uygun "
-                                           "polikliniği öğrenebilirsiniz."))
-            ogeler.append(ft.ResponsiveRow([
-                self._hizli("Belirti gir, bölüm önerisi al", ft.Icons.HEALING, "/belirti"),
-                self._hizli("Randevu al", ft.Icons.EVENT_AVAILABLE, "/randevu-al"),
-                self._hizli(f"Randevularım ({len(yaklasan)} aktif)", ft.Icons.CALENDAR_MONTH, "/randevularim"),
-                self._hizli("Geçmişim", ft.Icons.HISTORY, "/gecmis"),
-            ]))
+                ogeler.append(bilgi_kutusu("Yaklaşan randevunuz yok."))
         else:
             liste = self.app.k.randevu.gunluk_liste(a, date.today())
             say = lambda *d: sum(1 for r in liste if r.durum.value in d)  # noqa: E731
@@ -75,6 +91,18 @@ class AnaSayfaGorunumu(Gorunum):
 
 class ProfilGorunumu(Gorunum):
     baslik = "Profil"
+
+    def _buyuk_secenek(self, metin, alt, ikon, rota, birincil=False) -> ft.Control:
+        renk = ft.Colors.ON_PRIMARY if birincil else None
+        return ft.Container(
+            ft.Container(ft.Row([
+                ft.Icon(ikon, size=40, color=renk or ft.Colors.PRIMARY),
+                ft.Column([ft.Text(metin, size=16, weight=ft.FontWeight.BOLD, color=renk),
+                           ft.Text(alt, size=13, color=renk or ft.Colors.ON_SURFACE_VARIANT)], spacing=2, expand=True),
+                ft.Icon(ft.Icons.ARROW_FORWARD, color=renk),
+            ], spacing=16), padding=20, border_radius=16, ink=True, on_click=lambda e: self.app.git(rota),
+                bgcolor=ft.Colors.PRIMARY if birincil else ft.Colors.SURFACE_CONTAINER_HIGH),
+            col={"xs": 12, "md": 6})
 
     def olustur(self) -> ft.Control:
         a = self.aktor

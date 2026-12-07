@@ -53,7 +53,7 @@ class Konteyner:
                 hibrit = HibritYonlendirici(YapayZekaYonlendirici(istemci), kural, self.ayarlar.ai_min_guven)
             except DisServisHatasi as e:
                 log.warning("Yapay zekâ yönlendirme kapalı: %s", e.mesaj)
-        self.belirti = BelirtiServisi(self.db, kural, hibrit)
+        self.belirti = BelirtiServisi(self.db, kural, hibrit, saat)
         self.gecmis = GecmisServisi(self.db)
         self.istatistik = IstatistikServisi(self.db, saat)
 

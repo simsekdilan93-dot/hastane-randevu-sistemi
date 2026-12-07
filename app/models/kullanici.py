@@ -71,7 +71,7 @@ class Hasta(Kullanici):
 
     def menu_ogeleri(self):
         return super().menu_ogeleri() + [
-            ("/belirti", "Belirti Gir / Yönlendir"),
+            ("/belirti", "Şikâyetimi Yaz"),
             ("/randevu-al", "Randevu Al"),
             ("/randevularim", "Randevularım"),
             ("/gecmis", "Geçmişim"),
