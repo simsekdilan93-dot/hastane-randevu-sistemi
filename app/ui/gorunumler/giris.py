@@ -76,12 +76,15 @@ class KayitGorunumu(Gorunum):
         telefon = ft.TextField(label="Telefon (isteğe bağlı)", keyboard_type=ft.KeyboardType.PHONE,
                                hint_text="+90 5xx xxx xx xx")
         cinsiyet = ft.Dropdown(label="Cinsiyet", options=secenekler(
-            [("K", "Kadın"), ("E", "Erkek"), ("D", "Belirtmek istemiyorum")]), value="D", expand=True)
+            [("K", "Kadın"), ("E", "Erkek"), ("D", "Belirtmek istemiyorum")]), value="D")
         parola = ft.TextField(label="Parola", password=True, can_reveal_password=True,
                               helper="En az 8 karakter, harf ve rakam")
         tekrar = ft.TextField(label="Parola (tekrar)", password=True, can_reveal_password=True)
-        kvkk = ft.Checkbox(label="Kişisel verilerimin randevu hizmeti amacıyla işlenmesine ilişkin "
-                                 "aydınlatma metnini okudum.")
+        kvkk = ft.Checkbox()
+        # Checkbox etiketi satır kaydırmadığı için metin ayrı, genişleyen bir Text olarak verilir
+        kvkk_satiri = ft.Row([kvkk, ft.Text("Kişisel verilerimin randevu hizmeti amacıyla işlenmesine ilişkin "
+                                            "aydınlatma metnini okudum.", expand=True, size=13)],
+                             vertical_alignment=ft.CrossAxisAlignment.START)
         secilen = {"dogum": None}
 
         def kaydet(_):
@@ -101,10 +104,11 @@ class KayitGorunumu(Gorunum):
                     ft.Text("Hasta Kaydı", size=22, weight=ft.FontWeight.BOLD)]),
             kart(ft.Column([
                 ft.Row([ad, soyad]), eposta, telefon,
+                # Ayrı satırlarda: wrap=True satırda expand'li öğe Flutter'da hata verip gri kutu çiziyordu
                 ft.Row([tarih_secici(self.app.page, "Doğum tarihi", None,
-                                     lambda d: secilen.__setitem__("dogum", d), son=date.today()), cinsiyet],
-                       wrap=True),
-                parola, tekrar, kvkk,
+                                     lambda d: secilen.__setitem__("dogum", d), son=date.today())]),
+                cinsiyet,
+                parola, tekrar, kvkk_satiri,
                 ft.FilledButton("Kayıt Ol", icon=ft.Icons.PERSON_ADD, on_click=kaydet, height=44),
             ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)),
             bilgi_kutusu("Personel hesapları yönetici tarafından açılır. Bu form yalnızca hasta kaydı içindir."),
