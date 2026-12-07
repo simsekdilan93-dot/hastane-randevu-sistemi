@@ -35,9 +35,13 @@ a = Analysis(
     pathex=[str(KOK)],
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["pytest", "tkinter", "tests", "tools"],
+    # PIL/resvg/tkinter/cookiecutter: flet-cli (APK aracı) bağımlılıkları; uygulama kullanmaz
+    excludes=["pytest", "tkinter", "_tkinter", "tests", "tools", "PIL", "resvg_py", "cookiecutter", "flet_cli"],
     noarchive=False,
 )
+# flet-cli kuruluysa onun PyInstaller hook'u istemciyi bir de zip olarak pakete ekler (~44 MB).
+# İstemci zaten exe'nin yanına açılmış olarak konuyor (tools/exe_derle.py), bu kopya gereksiz.
+a.datas = [d for d in a.datas if not d[0].replace("\\", "/").endswith("flet_desktop/app/flet-windows.zip")]
 pyz = PYZ(a.pure)
 
 exe = EXE(
