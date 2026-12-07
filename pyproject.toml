@@ -1,0 +1,28 @@
+[project]
+name = "hrys"
+version = "1.0.0"
+description = "Hastane Randevu ve Belirtiden Bölüm Yönlendirme Sistemi"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "flet==1.1.4",
+    "anthropic>=2.17,<3",
+]
+
+# `flet build apk` / `flet build windows` bu bölümü okur
+[tool.flet]
+org = "com.example.hrys"            # Android paket kimliği: kendi alan adınızla değiştirebilirsiniz
+product = "HRYS"
+company = "HRYS"
+copyright = "Eğitim amaçlı proje"
+
+[tool.flet.app]
+path = "."
+
+[tool.flet.android.permission]
+# Yapay zekâ ve SMS için internet izni
+"android.permission.INTERNET" = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

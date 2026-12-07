@@ -1,0 +1,44 @@
+# --- Gizli bilgiler: ASLA depoya eklenmez ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+
+# --- Veritabanı dosyaları (her kullanıcı kendi yerel veritabanını oluşturur) ---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Derleme çıktıları (exe/apk depoya değil, GitHub Release'e konur) ---
+build/
+dist/
+*.spec.bak
+*.apk
+*.aab
+*.exe
+
+# --- Uygulamanın ürettiği dosyalar ---
+HRYS_Raporlar/
+*.log
+docs/ekranlar/_sonuc.txt
+
+# --- Editör / işletim sistemi ---
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
+desktop.ini

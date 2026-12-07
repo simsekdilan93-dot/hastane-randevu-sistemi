@@ -1,0 +1,8 @@
+# Çalışma zamanı
+flet==1.1.4
+flet-desktop==1.1.4      # masaüstü penceresi (exe) için
+anthropic>=2.17,<3       # isteğe bağlı: yapay zekâ yönlendirme (yoksa kural tabanlı çalışır)
+
+# Geliştirme
+pytest>=9.0
+pyinstaller>=6.22        # Windows exe üretimi
