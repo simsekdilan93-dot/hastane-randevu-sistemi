@@ -7,15 +7,75 @@ import flet as ft
 
 from app.core.hatalar import UygulamaHatasi
 from app.data.seed import DEMO_HESAPLAR
-from app.ui.bilesenler import ANA_RENK, bilgi_kutusu, kart
+from app.ui.bilesenler import ANA_ACIK, ANA_KOYU, ANA_RENK, METIN, SOLUK_METIN, YUZEY, bilgi_kutusu
 from app.ui.gorunumler.ortak import secenekler, tarih_secici
-from app.ui.uygulama import Gorunum
+from app.ui.uygulama import Gorunum, Uygulama
+
+OZELLIKLER = [
+    (ft.Icons.HEALING, "Şikâyetinizi yazın", "Size uygun polikliniği önerelim."),
+    (ft.Icons.LOCATION_CITY, "81 ilde hastane", "İlinizdeki hastane ve doktorlardan seçin."),
+    (ft.Icons.EVENT_BUSY, "Kolay iptal", "Gelemeyecekseniz randevunuzu tek tıkla iptal edin."),
+]
 
 
-def _ortala(icerik: ft.Control) -> ft.Control:
-    # Row tam genişliği kaplar ve içeriği yatayda ortalar; dar ekranda kart ekran genişliğine sığar.
-    return ft.Column([ft.Row([ft.Container(icerik, width=440)], alignment=ft.MainAxisAlignment.CENTER)],
-                     scroll=ft.ScrollMode.AUTO, expand=True)
+def _tanitim_paneli() -> ft.Control:
+    """Geniş ekranda giriş sayfalarının solundaki renk geçişli tanıtım alanı."""
+    def ozellik(ikon, baslik, alt):
+        return ft.Row([
+            ft.Container(ft.Icon(ikon, color=ft.Colors.WHITE, size=22), width=46, height=46, border_radius=14,
+                         bgcolor=ft.Colors.with_opacity(0.16, ft.Colors.WHITE), alignment=ft.Alignment.CENTER),
+            ft.Column([ft.Text(baslik, color=ft.Colors.WHITE, weight=ft.FontWeight.W_600, size=15),
+                       ft.Text(alt, color="#CCFBF1", size=13)], spacing=0, expand=True),
+        ], spacing=14)
+
+    def daire(boyut, **konum):
+        return ft.Container(width=boyut, height=boyut, border_radius=boyut / 2,
+                            bgcolor=ft.Colors.with_opacity(0.07, ft.Colors.WHITE), **konum)
+
+    icerik = ft.Container(ft.Column([
+        ft.Row([Uygulama.logo(acik_zemin=False, boyut=44),
+                ft.Text("HRYS", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)], spacing=12),
+        ft.Container(expand=True),
+        ft.Text("Doğru bölüme,\ndoğru zamanda.", size=38, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
+        ft.Text("Hastane Randevu ve Yönlendirme Sistemi", size=16, color="#CCFBF1"),
+        ft.Container(height=20),
+        *[ozellik(*o) for o in OZELLIKLER],
+        ft.Container(expand=True),
+        ft.Text("Ders projesi · tüm veriler sentetiktir", size=12,
+                color=ft.Colors.with_opacity(0.7, ft.Colors.WHITE)),
+    ], spacing=14), padding=48, left=0, top=0, right=0, bottom=0)
+    return ft.Container(
+        ft.Stack([daire(320, right=-120, top=-100), daire(220, left=-80, bottom=-60), icerik], expand=True),
+        expand=5, clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        gradient=ft.LinearGradient([ANA_KOYU, ANA_RENK, ANA_ACIK], begin=ft.Alignment.TOP_LEFT,
+                                   end=ft.Alignment.BOTTOM_RIGHT, stops=[0.0, 0.6, 1.0]))
+
+
+def _form_basligi(baslik: str, alt: str, geri=None) -> ft.Control:
+    satir: list[ft.Control] = []
+    if geri:
+        satir.append(ft.IconButton(ft.Icons.ARROW_BACK, tooltip="Girişe dön", on_click=geri))
+    satir.append(ft.Text(baslik, size=26, weight=ft.FontWeight.BOLD, color=METIN))
+    return ft.Column([ft.Row(satir, spacing=4), ft.Text(alt, size=14, color=SOLUK_METIN)], spacing=4)
+
+
+def _ekran(app: Uygulama, form: ft.Control) -> ft.Control:
+    """Geniş ekran: solda tanıtım paneli, sağda form. Dar ekran: üstte küçük marka şeridi + form."""
+    if app.genis_ekran:
+        sag = ft.Container(
+            ft.Column([ft.Row([ft.Container(form, width=420, padding=ft.Padding.symmetric(vertical=40))],
+                              alignment=ft.MainAxisAlignment.CENTER)],
+                      scroll=ft.ScrollMode.AUTO, alignment=ft.MainAxisAlignment.CENTER, expand=True),
+            expand=6, bgcolor=YUZEY)
+        return ft.Row([_tanitim_paneli(), sag], spacing=0, expand=True,
+                      vertical_alignment=ft.CrossAxisAlignment.STRETCH)
+    serit = ft.Container(
+        ft.Row([Uygulama.logo(acik_zemin=False, boyut=36),
+                ft.Column([ft.Text("HRYS", size=17, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
+                           ft.Text("Randevu ve Yönlendirme", size=12, color="#CCFBF1")], spacing=0)], spacing=12),
+        padding=ft.Padding.symmetric(horizontal=20, vertical=18),
+        gradient=ft.LinearGradient([ANA_KOYU, ANA_RENK], begin=ft.Alignment.TOP_LEFT, end=ft.Alignment.BOTTOM_RIGHT))
+    return ft.Column([serit, ft.Container(form, padding=20)], spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
 
 
 class GirisGorunumu(Gorunum):
@@ -47,27 +107,29 @@ class GirisGorunumu(Gorunum):
             eposta.value, parola.value = DEMO_HESAPLAR[rol]
             self.app.page.update()
 
-        return _ortala(ft.Column([
-            ft.Container(height=30),
-            ft.Icon(ft.Icons.LOCAL_HOSPITAL, size=64, color=ANA_RENK),
-            ft.Text("Hastane Randevu ve\nYönlendirme Sistemi", size=24, weight=ft.FontWeight.BOLD,
+        def demo_cipi(metin, rol, ikon):
+            return ft.OutlinedButton(metin, icon=ikon, on_click=lambda e: demo(rol),
+                                     style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=12, vertical=8)))
+
+        return _ekran(self.app, ft.Column([
+            _form_basligi("Hoş geldiniz", "Devam etmek için hesabınıza giriş yapın."),
+            ft.Container(height=4),
+            eposta, parola,
+            ft.Row([ft.TextButton("Şifremi unuttum", on_click=lambda e: self.app.git(
+                "/sifremi-unuttum", eposta=eposta.value or ""))], alignment=ft.MainAxisAlignment.END),
+            hata,
+            ft.FilledButton("Giriş Yap", icon=ft.Icons.LOGIN, on_click=giris, height=48),
+            ft.Row([ft.Text("Hesabınız yok mu?", color=SOLUK_METIN),
+                    ft.TextButton("Hasta kaydı oluşturun", on_click=lambda e: self.app.git("/kayit"))],
+                   alignment=ft.MainAxisAlignment.CENTER, spacing=0, wrap=True),
+            ft.Divider(height=24),
+            ft.Text("Demo hesabıyla dene (sentetik veri)", size=12, color=SOLUK_METIN,
                     text_align=ft.TextAlign.CENTER),
-            ft.Text("Belirtinizi yazın, doğru polikliniğe randevu alın.", color=ft.Colors.ON_SURFACE_VARIANT,
-                    text_align=ft.TextAlign.CENTER),
-            kart(ft.Column([eposta, parola,
-                            ft.Row([ft.TextButton("Şifremi unuttum", on_click=lambda e: self.app.git(
-                                "/sifremi-unuttum", eposta=eposta.value or ""))], alignment=ft.MainAxisAlignment.END),
-                            hata,
-                            ft.FilledButton("Giriş Yap", icon=ft.Icons.LOGIN, on_click=giris, height=44),
-                            ft.TextButton("Hesabınız yok mu? Hasta kaydı oluşturun",
-                                          on_click=lambda e: self.app.git("/kayit"))],
-                           spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)),
-            ft.ExpansionTile(title=ft.Text("Demo hesapları (sentetik veri)", size=13), controls=[
-                ft.Row([ft.OutlinedButton("Hasta", on_click=lambda e: demo("hasta")),
-                        ft.OutlinedButton("Doktor", on_click=lambda e: demo("personel")),
-                        ft.OutlinedButton("Yönetici", on_click=lambda e: demo("yonetici"))],
-                       wrap=True, alignment=ft.MainAxisAlignment.CENTER)]),
-        ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=12))
+            ft.Row([demo_cipi("Hasta", "hasta", ft.Icons.PERSON_OUTLINE),
+                    demo_cipi("Doktor", "personel", ft.Icons.MEDICAL_SERVICES_OUTLINED),
+                    demo_cipi("Yönetici", "yonetici", ft.Icons.ADMIN_PANEL_SETTINGS_OUTLINED)],
+                   wrap=True, spacing=8, run_spacing=8, alignment=ft.MainAxisAlignment.CENTER),
+        ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH))
 
 
 class KayitGorunumu(Gorunum):
@@ -107,20 +169,18 @@ class KayitGorunumu(Gorunum):
                 self.app.mesaj("Kayıt başarılı. Şimdi giriş yapabilirsiniz.")
                 self.app.git("/giris")
 
-        return _ortala(ft.Column([
-            ft.Row([ft.IconButton(ft.Icons.ARROW_BACK, tooltip="Girişe dön", on_click=lambda e: self.app.git("/giris")),
-                    ft.Text("Hasta Kaydı", size=22, weight=ft.FontWeight.BOLD)]),
-            kart(ft.Column([
-                ft.Row([ad, soyad]), eposta, telefon,
-                # Ayrı satırlarda: wrap=True satırda expand'li öğe Flutter'da hata verip gri kutu çiziyordu
-                ft.Row([tarih_secici(self.app.page, "Doğum tarihi", None,
-                                     lambda d: secilen.__setitem__("dogum", d), son=date.today())]),
-                cinsiyet, il,
-                parola, tekrar, kvkk_satiri,
-                ft.FilledButton("Kayıt Ol", icon=ft.Icons.PERSON_ADD, on_click=kaydet, height=44),
-            ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)),
+        return _ekran(self.app, ft.Column([
+            _form_basligi("Hasta Kaydı", "Birkaç bilgiyle hesabınızı oluşturun.", lambda e: self.app.git("/giris")),
+            ft.Container(height=4),
+            ft.Row([ad, soyad]), eposta, telefon,
+            # Ayrı satırlarda: wrap=True satırda expand'li öğe Flutter'da hata verip gri kutu çiziyordu
+            ft.Row([tarih_secici(self.app.page, "Doğum tarihi", None,
+                                 lambda d: secilen.__setitem__("dogum", d), son=date.today())]),
+            cinsiyet, il,
+            parola, tekrar, kvkk_satiri,
+            ft.FilledButton("Kayıt Ol", icon=ft.Icons.PERSON_ADD, on_click=kaydet, height=48),
             bilgi_kutusu("Personel hesapları yönetici tarafından açılır. Bu form yalnızca hasta kaydı içindir."),
-        ], spacing=12))
+        ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH))
 
 
 class SifremiUnuttumGorunumu(Gorunum):
@@ -182,13 +242,11 @@ class SifremiUnuttumGorunumu(Gorunum):
             kod, yeni, tekrar,
             ft.FilledButton("Şifremi yenile", icon=ft.Icons.LOCK_RESET, on_click=sifirla, height=44),
         ]
-        return _ortala(ft.Column([
-            ft.Row([ft.IconButton(ft.Icons.ARROW_BACK, tooltip="Girişe dön", on_click=lambda e: self.app.git("/giris")),
-                    ft.Text("Şifremi Unuttum", size=22, weight=ft.FontWeight.BOLD)]),
-            kart(ft.Column([
-                ft.Text("1. Kayıtlı e-posta adresinizi yazın", weight=ft.FontWeight.BOLD),
-                ft.Text("Adresinize (SMS kanalı açıksa telefonunuza) 6 haneli bir doğrulama kodu gönderilir.",
-                        size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-                eposta, gonder_dugmesi, durum, ikinci_adim, hata,
-            ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)),
-        ], spacing=12))
+        return _ekran(self.app, ft.Column([
+            _form_basligi("Şifremi Unuttum", "İki adımda yeni şifre belirleyin.", lambda e: self.app.git("/giris")),
+            ft.Container(height=4),
+            ft.Text("1. Kayıtlı e-posta adresinizi yazın", weight=ft.FontWeight.BOLD),
+            ft.Text("Adresinize (SMS kanalı açıksa telefonunuza) 6 haneli bir doğrulama kodu gönderilir.",
+                    size=13, color=SOLUK_METIN),
+            eposta, gonder_dugmesi, durum, ikinci_adim, hata,
+        ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH))

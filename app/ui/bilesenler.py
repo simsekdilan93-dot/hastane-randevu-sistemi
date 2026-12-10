@@ -3,13 +3,27 @@ from __future__ import annotations
 
 import flet as ft
 
-ANA_RENK = ft.Colors.TEAL
+# --- Palet: tek ana renk (koyu teal) + nötr gri-mavi tonlar -------------------------------
+ANA_RENK = "#0F766E"        # düğmeler, seçili menü, vurgular
+ANA_ACIK = "#14B8A6"        # renk geçişlerinin açık ucu
+ANA_KOYU = "#134E4A"        # kenar çubuğu, başlıklar
+ANA_SOLUK = "#CCFBF1"       # seçili öğe zemini, simge daireleri
+ZEMIN = "#F3F6F8"           # sayfa zemini (kartlar bunun üstünde beyaz durur)
+YUZEY = ft.Colors.WHITE
+KENARLIK = "#E2E8F0"
+METIN = "#0F172A"
+SOLUK_METIN = "#64748B"
 
-DURUM_RENKLERI = {
-    "planlandi": ft.Colors.BLUE, "onaylandi": ft.Colors.INDIGO, "geldi": ft.Colors.ORANGE,
-    "tamamlandi": ft.Colors.GREEN, "iptal": ft.Colors.GREY, "gelmedi": ft.Colors.RED,
-    "bekliyor": ft.Colors.BLUE, "gonderildi": ft.Colors.GREEN, "basarisiz": ft.Colors.RED, "acil": ft.Colors.RED,
+# Durum renkleri: (açık zemin, koyu yazı) çifti; rozetler dolu değil "yumuşak" görünür
+DURUM_TONLARI = {
+    "mavi": ("#DBEAFE", "#1E40AF"), "mor": ("#E0E7FF", "#3730A3"), "turuncu": ("#FFEDD5", "#9A3412"),
+    "yesil": ("#DCFCE7", "#166534"), "gri": ("#F1F5F9", "#475569"), "kirmizi": ("#FEE2E2", "#991B1B"),
 }
+_DURUM_TONU = {
+    "planlandi": "mavi", "onaylandi": "mor", "geldi": "turuncu", "tamamlandi": "yesil", "iptal": "gri",
+    "gelmedi": "kirmizi", "bekliyor": "mavi", "gonderildi": "yesil", "basarisiz": "kirmizi", "acil": "kirmizi",
+}
+DURUM_RENKLERI = {d: DURUM_TONLARI[t][1] for d, t in _DURUM_TONU.items()}
 DURUM_ETIKETLERI = {
     "planlandi": "Planlandı", "onaylandi": "Onaylandı", "geldi": "Geldi (Sırada)", "tamamlandi": "Tamamlandı",
     "iptal": "İptal", "gelmedi": "Gelmedi", "bekliyor": "Bekliyor", "gonderildi": "Gönderildi",
@@ -18,52 +32,70 @@ DURUM_ETIKETLERI = {
 
 
 def baslik(metin: str, alt: str | None = None) -> ft.Control:
-    ogeler: list[ft.Control] = [ft.Text(metin, size=24, weight=ft.FontWeight.BOLD)]
+    ogeler: list[ft.Control] = [ft.Text(metin, size=26, weight=ft.FontWeight.BOLD, color=METIN)]
     if alt:
-        ogeler.append(ft.Text(alt, size=14, color=ft.Colors.ON_SURFACE_VARIANT))
+        ogeler.append(ft.Text(alt, size=14, color=SOLUK_METIN))
     return ft.Column(ogeler, spacing=2)
 
 
-def kart(icerik: ft.Control, padding: int = 16, renk=None) -> ft.Card:
-    return ft.Card(content=ft.Container(icerik, padding=padding, bgcolor=renk, border_radius=12))
+def kart(icerik: ft.Control, padding: int = 20, renk=None) -> ft.Container:
+    """Beyaz, ince kenarlıklı, yumuşak gölgeli kart (Material Card yerine: daha sade görünür)."""
+    return ft.Container(
+        icerik, padding=padding, bgcolor=renk or YUZEY, border_radius=16,
+        border=ft.Border.all(1, KENARLIK),
+        shadow=ft.BoxShadow(blur_radius=12, spread_radius=0, color="#0A0F172A", offset=ft.Offset(0, 2)))
+
+
+def simge_dairesi(ikon, renk=ANA_RENK, zemin=ANA_SOLUK, boyut: int = 44) -> ft.Container:
+    """Açık renkli daire içinde simge (kartların ve seçeneklerin solunda)."""
+    return ft.Container(ft.Icon(ikon, color=renk, size=boyut // 2), width=boyut, height=boyut,
+                        border_radius=boyut // 2 if boyut < 48 else 14, bgcolor=zemin,
+                        alignment=ft.Alignment.CENTER)
 
 
 def rozet(durum: str) -> ft.Container:
-    renk = DURUM_RENKLERI.get(durum, ft.Colors.GREY)
+    zemin, yazi = DURUM_TONLARI[_DURUM_TONU.get(durum, "gri")]
+    etiket = DURUM_ETIKETLERI.get(durum, durum)
     return ft.Container(
-        ft.Text(DURUM_ETIKETLERI.get(durum, durum), size=12, color=ft.Colors.WHITE, weight=ft.FontWeight.W_600),
-        bgcolor=renk, padding=ft.Padding.symmetric(horizontal=10, vertical=4), border_radius=12,
-        tooltip=f"Durum: {DURUM_ETIKETLERI.get(durum, durum)}")
+        ft.Row([ft.Container(width=7, height=7, border_radius=4, bgcolor=yazi),
+                ft.Text(etiket, size=12, color=yazi, weight=ft.FontWeight.W_600)],
+               spacing=6, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+        bgcolor=zemin, padding=ft.Padding.symmetric(horizontal=10, vertical=4), border_radius=20,
+        tooltip=f"Durum: {etiket}")
 
 
 def bilgi_kutusu(metin: str, tur: str = "bilgi") -> ft.Container:
     renkler = {
-        "bilgi": (ft.Colors.BLUE_50, ft.Colors.BLUE_900, ft.Icons.INFO_OUTLINE),
-        "uyari": (ft.Colors.AMBER_50, ft.Colors.BROWN_900, ft.Icons.WARNING_AMBER),
-        "hata": (ft.Colors.RED_50, ft.Colors.RED_900, ft.Icons.ERROR_OUTLINE),
-        "basari": (ft.Colors.GREEN_50, ft.Colors.GREEN_900, ft.Icons.CHECK_CIRCLE_OUTLINE),
+        "bilgi": ("#EFF6FF", "#1E3A8A", "#BFDBFE", ft.Icons.INFO_OUTLINE),
+        "uyari": ("#FFFBEB", "#78350F", "#FDE68A", ft.Icons.WARNING_AMBER),
+        "hata": ("#FEF2F2", "#7F1D1D", "#FECACA", ft.Icons.ERROR_OUTLINE),
+        "basari": ("#F0FDF4", "#14532D", "#BBF7D0", ft.Icons.CHECK_CIRCLE_OUTLINE),
     }
-    arka, yazi, ikon = renkler[tur]
+    arka, yazi, cizgi, ikon = renkler[tur]
     return ft.Container(
-        ft.Row([ft.Icon(ikon, color=yazi), ft.Text(metin, color=yazi, expand=True, selectable=True)],
-               vertical_alignment=ft.CrossAxisAlignment.START),
-        bgcolor=arka, padding=12, border_radius=10)
+        ft.Row([ft.Icon(ikon, color=yazi, size=20), ft.Text(metin, color=yazi, expand=True, selectable=True)],
+               vertical_alignment=ft.CrossAxisAlignment.START, spacing=10),
+        bgcolor=arka, padding=ft.Padding.symmetric(horizontal=14, vertical=12), border_radius=12,
+        border=ft.Border.all(1, cizgi))
 
 
 def bos_durum(metin: str, ikon=ft.Icons.INBOX_OUTLINED) -> ft.Control:
     return ft.Container(
-        ft.Column([ft.Icon(ikon, size=48, color=ft.Colors.OUTLINE), ft.Text(metin, color=ft.Colors.OUTLINE)],
-                  horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+        ft.Column([simge_dairesi(ikon, SOLUK_METIN, "#EEF2F6", 64), ft.Text(metin, color=SOLUK_METIN)],
+                  horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=12),
         padding=30, alignment=ft.Alignment.CENTER)
 
 
 def sayi_karti(etiket: str, deger: str, ikon, renk=ANA_RENK, aciklama: str | None = None) -> ft.Control:
     return ft.Container(
-        kart(ft.Column([
-            ft.Row([ft.Icon(ikon, color=renk), ft.Text(etiket, size=13, color=ft.Colors.ON_SURFACE_VARIANT)]),
-            ft.Text(deger, size=26, weight=ft.FontWeight.BOLD),
-            *( [ft.Text(aciklama, size=11, color=ft.Colors.OUTLINE)] if aciklama else [] ),
-        ], spacing=4)),
+        kart(ft.Row([
+            ft.Column([
+                ft.Text(etiket, size=13, color=SOLUK_METIN, weight=ft.FontWeight.W_500),
+                ft.Text(deger, size=28, weight=ft.FontWeight.BOLD, color=METIN),
+                *([ft.Text(aciklama, size=11, color=SOLUK_METIN)] if aciklama else []),
+            ], spacing=2, expand=True),
+            simge_dairesi(ikon, renk, ft.Colors.with_opacity(0.12, renk)),
+        ], vertical_alignment=ft.CrossAxisAlignment.START), padding=18),
         col={"xs": 6, "md": 3})
 
 

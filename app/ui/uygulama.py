@@ -15,10 +15,46 @@ import flet as ft
 from app.core.hatalar import KimlikDogrulamaHatasi, UygulamaHatasi, YetkisizErisimHatasi
 from app.models import Kullanici, Rol
 from app.services.konteyner import Konteyner
-from app.ui.bilesenler import ANA_RENK
+from app.ui.bilesenler import (ANA_ACIK, ANA_KOYU, ANA_RENK, ANA_SOLUK, KENARLIK, METIN, SOLUK_METIN, YUZEY,
+                                ZEMIN)
 
 log = logging.getLogger("hrys.ui")
 GENIS_EKRAN = 900
+
+
+def tema() -> ft.Theme:
+    """Uygulamanın tek teması: koyu teal ana renk, açık gri zemin, yuvarlak köşeli alanlar ve düğmeler."""
+    yuvarlak = ft.RoundedRectangleBorder(radius=12)
+    dugme = ft.ButtonStyle(shape=yuvarlak, padding=ft.Padding.symmetric(horizontal=20, vertical=14),
+                           text_style=ft.TextStyle(weight=ft.FontWeight.W_600))
+    return ft.Theme(
+        color_scheme_seed=ANA_RENK, use_material3=True,
+        color_scheme=ft.ColorScheme(primary=ANA_RENK, on_primary=ft.Colors.WHITE, primary_container=ANA_SOLUK,
+                                    on_primary_container=ANA_KOYU, secondary_container=ANA_SOLUK,
+                                    on_secondary_container=ANA_KOYU, surface=YUZEY, on_surface=METIN,
+                                    on_surface_variant=SOLUK_METIN, outline_variant=KENARLIK,
+                                    surface_container_high="#EEF2F6", surface_container_highest="#E5EAF0"),
+        scaffold_bgcolor=ZEMIN,
+        input_decoration_theme=ft.InputDecorationTheme(
+            filled=True, fill_color=ft.Colors.WHITE,
+            border=ft.OutlineInputBorder(border_radius=12, side=ft.BorderSide(1, KENARLIK)),
+            prefix_icon_color=SOLUK_METIN),
+        filled_button_theme=ft.FilledButtonTheme(style=dugme),
+        outlined_button_theme=ft.OutlinedButtonTheme(style=ft.ButtonStyle(
+            shape=yuvarlak, padding=ft.Padding.symmetric(horizontal=18, vertical=14),
+            side=ft.BorderSide(1, KENARLIK))),
+        text_button_theme=ft.TextButtonTheme(style=ft.ButtonStyle(shape=yuvarlak)),
+        dialog_theme=ft.DialogTheme(bgcolor=ft.Colors.WHITE, shape=ft.RoundedRectangleBorder(radius=20)),
+        snackbar_theme=ft.SnackBarTheme(behavior=ft.SnackBarBehavior.FLOATING,
+                                        shape=ft.RoundedRectangleBorder(radius=12)),
+        divider_theme=ft.DividerTheme(color=KENARLIK, thickness=1),
+    )
+
+
+def bas_harfler(ad: str) -> str:
+    # "Uzm. Dr. Derya Toprak" -> "DT": noktayla biten unvanlar atlanır
+    parcalar = [p for p in ad.split() if not p.endswith(".")] or ad.split()
+    return "".join(p[0] for p in parcalar[:1] + parcalar[1:][-1:]).upper() or "?"
 
 MENU_IKONLARI = {
     "/ana": ft.Icons.HOME_OUTLINED, "/belirti": ft.Icons.HEALING_OUTLINED, "/randevu-al": ft.Icons.EVENT_AVAILABLE,
@@ -62,8 +98,9 @@ class Uygulama:
         self._genis = None
 
         page.title = "Hastane Randevu ve Yönlendirme Sistemi"
-        page.theme = ft.Theme(color_scheme_seed=ANA_RENK, use_material3=True)
+        page.theme = tema()
         page.theme_mode = ft.ThemeMode.LIGHT
+        page.bgcolor = ZEMIN
         page.padding = 0
         page.on_resize = self._boyut_degisti
 
@@ -146,61 +183,116 @@ class Uygulama:
     def yenile(self) -> None:
         self.git(self.rota, **(self.aktif_gorunum.parametreler if self.aktif_gorunum else {}))
 
+    @property
+    def genis_ekran(self) -> bool:
+        return (self.page.width or 1000) >= GENIS_EKRAN
+
     def _boyut_degisti(self, _e=None) -> None:
-        genis = (self.page.width or 0) >= GENIS_EKRAN
-        if genis != self._genis and self.aktif_gorunum and self._kullanici:
+        # Kırılma noktası (900 px) geçilince düzen değişir: kenar çubuğu <-> çekmece menü
+        if self.genis_ekran != self._genis and self.aktif_gorunum:
             self._ciz()
 
     def _menu_ogeleri(self) -> list[tuple[str, str]]:
         return self._kullanici.menu_ogeleri() + [("/profil", "Profil")]
 
+    # ------------------------------------------------------------ çizim
+    @staticmethod
+    def logo(acik_zemin: bool = True, boyut: int = 40) -> ft.Control:
+        return ft.Container(
+            ft.Icon(ft.Icons.LOCAL_HOSPITAL, color=ft.Colors.WHITE if acik_zemin else ANA_RENK, size=boyut * 0.55),
+            width=boyut, height=boyut, border_radius=boyut * 0.3, alignment=ft.Alignment.CENTER,
+            gradient=ft.LinearGradient([ANA_ACIK, ANA_RENK], begin=ft.Alignment.TOP_LEFT,
+                                       end=ft.Alignment.BOTTOM_RIGHT) if acik_zemin else None,
+            bgcolor=None if acik_zemin else ft.Colors.WHITE)
+
+    def _menu_ogesi(self, rota: str, metin: str, secili: bool) -> ft.Control:
+        renk = ANA_RENK if secili else SOLUK_METIN
+        ogesi = ft.Container(
+            ft.Row([ft.Icon(MENU_IKONLARI.get(rota, ft.Icons.CIRCLE), color=renk, size=22),
+                    ft.Text(metin, color=ANA_KOYU if secili else METIN, size=14,
+                            weight=ft.FontWeight.W_600 if secili else ft.FontWeight.W_500)], spacing=14),
+            padding=ft.Padding.symmetric(horizontal=14, vertical=11), border_radius=12,
+            bgcolor=ANA_SOLUK if secili else None, ink=True, tooltip=metin,
+            on_click=lambda e: self.git(rota))
+        if not secili:
+            def ustunde(e):
+                ogesi.bgcolor = "#F1F5F9" if e.data in (True, "true") else None
+                ogesi.update()
+            ogesi.on_hover = ustunde
+        return ogesi
+
+    def _kullanici_karti(self) -> ft.Control:
+        k = self._kullanici
+        return ft.Container(ft.Row([
+            ft.CircleAvatar(content=ft.Text(bas_harfler(k.tam_ad), size=14, weight=ft.FontWeight.BOLD,
+                                            color=ANA_KOYU), bgcolor=ANA_SOLUK, radius=19),
+            ft.Column([ft.Text(k.tam_ad, size=13, weight=ft.FontWeight.W_600, color=METIN, max_lines=1,
+                               overflow=ft.TextOverflow.ELLIPSIS),
+                       ft.Text(k.rol.etiket, size=12, color=SOLUK_METIN)], spacing=0, expand=True),
+            ft.IconButton(ft.Icons.LOGOUT, tooltip="Çıkış yap", icon_color=SOLUK_METIN, icon_size=20,
+                          on_click=self.cikis),
+        ], spacing=10), padding=ft.Padding.only(left=10, top=10, bottom=10, right=2), border_radius=14,
+            bgcolor=ZEMIN, border=ft.Border.all(1, KENARLIK))
+
+    def _kenar_cubugu(self, ogeler: list[tuple[str, str]]) -> ft.Control:
+        return ft.Container(ft.Column([
+            ft.Row([self.logo(), ft.Column([
+                ft.Text("HRYS", size=18, weight=ft.FontWeight.BOLD, color=ANA_KOYU),
+                ft.Text("Randevu ve Yönlendirme", size=11, color=SOLUK_METIN)], spacing=0)], spacing=12),
+            ft.Container(height=18),
+            ft.Text("MENÜ", size=11, weight=ft.FontWeight.W_600, color=SOLUK_METIN),
+            ft.Column([self._menu_ogesi(r, b, r == self.rota) for r, b in ogeler], spacing=4,
+                      scroll=ft.ScrollMode.AUTO, expand=True),
+            self._kullanici_karti(),
+        ], spacing=8), width=248, bgcolor=YUZEY, padding=ft.Padding.symmetric(horizontal=16, vertical=20),
+            border=ft.Border.only(right=ft.BorderSide(1, KENARLIK)))
+
     def _ciz(self) -> None:
         page = self.page
         page.controls.clear()
         page.appbar, page.drawer = None, None
+        self._genis = self.genis_ekran
         try:
             icerik = self.aktif_gorunum.olustur()
         except KimlikDogrulamaHatasi:
             self.token = None
             self.git("/giris")
             return
-        govde = ft.Container(icerik, padding=16, expand=True)
 
-        if self.aktif_gorunum.roller is None or not self._kullanici:   # giriş/kayıt ekranı
-            page.add(ft.SafeArea(govde, expand=True))
+        if self.aktif_gorunum.roller is None or not self._kullanici:   # giriş/kayıt ekranı: kendi düzeni var
+            page.add(ft.SafeArea(ft.Container(icerik, expand=True), expand=True))
             page.update()
             return
 
-        self._genis = (page.width or 1000) >= GENIS_EKRAN
         ogeler = self._menu_ogeleri()
         secili = next((i for i, (r, _) in enumerate(ogeler) if r == self.rota), None)
 
-        page.appbar = ft.AppBar(
-            title=ft.Text(self.aktif_gorunum.baslik or "HRYS"),
-            bgcolor=ft.Colors.PRIMARY_CONTAINER,
-            automatically_imply_leading=not self._genis,
-            actions=[ft.Container(ft.Text(f"{self._kullanici.tam_ad} · {self._kullanici.rol.etiket}", size=13),
-                                  padding=ft.Padding.only(right=8), visible=self._genis),
-                     ft.IconButton(ft.Icons.LOGOUT, tooltip="Çıkış yap", on_click=self.cikis)])
-
-        def menuden_sec(e):
-            rota = ogeler[e.control.selected_index][0]
-            if page.drawer:
-                page.close_drawer()
-            self.git(rota)
-
         if self._genis:
-            menu = ft.NavigationRail(
-                selected_index=secili, label_type=ft.NavigationRailLabelType.ALL, min_width=96,
-                destinations=[ft.NavigationRailDestination(icon=MENU_IKONLARI.get(r, ft.Icons.CIRCLE), label=b)
-                              for r, b in ogeler],
-                on_change=menuden_sec)
-            page.add(ft.Row([menu, ft.VerticalDivider(width=1), govde], expand=True, spacing=0))
+            govde = ft.Container(icerik, padding=ft.Padding.symmetric(horizontal=32, vertical=28), expand=True)
+            page.add(ft.Row([self._kenar_cubugu(ogeler), govde], expand=True, spacing=0,
+                            vertical_alignment=ft.CrossAxisAlignment.STRETCH))
         else:
+            def menuden_sec(e):
+                rota = ogeler[e.control.selected_index][0]
+                page.close_drawer()
+                self.git(rota)
+
+            page.appbar = ft.AppBar(
+                title=ft.Text(self.aktif_gorunum.baslik or "HRYS", weight=ft.FontWeight.W_600),
+                bgcolor=ANA_KOYU, color=ft.Colors.WHITE, automatically_imply_leading=True,
+                actions=[ft.IconButton(ft.Icons.LOGOUT, tooltip="Çıkış yap", icon_color=ft.Colors.WHITE,
+                                       on_click=self.cikis)])
+            ust = ft.Container(ft.Column([
+                self.logo(acik_zemin=False, boyut=44),
+                ft.Text(self._kullanici.tam_ad, size=16, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
+                ft.Text(self._kullanici.rol.etiket, size=12, color="#CCFBF1"),
+            ], spacing=6), padding=20, margin=ft.Margin.only(bottom=8),
+                gradient=ft.LinearGradient([ANA_KOYU, ANA_RENK], begin=ft.Alignment.TOP_LEFT,
+                                           end=ft.Alignment.BOTTOM_RIGHT))
             page.drawer = ft.NavigationDrawer(
                 selected_index=secili if secili is not None else -1, on_change=menuden_sec,
-                controls=[ft.Container(ft.Text(self._kullanici.tam_ad, weight=ft.FontWeight.BOLD), padding=16),
-                          *[ft.NavigationDrawerDestination(icon=MENU_IKONLARI.get(r, ft.Icons.CIRCLE), label=b)
-                            for r, b in ogeler]])
-            page.add(ft.SafeArea(govde, expand=True))
+                bgcolor=YUZEY, indicator_color=ANA_SOLUK,
+                controls=[ust, *[ft.NavigationDrawerDestination(icon=MENU_IKONLARI.get(r, ft.Icons.CIRCLE), label=b)
+                                 for r, b in ogeler]])
+            page.add(ft.SafeArea(ft.Container(icerik, padding=16, expand=True), expand=True))
         page.update()
