@@ -68,3 +68,13 @@ def secenekler(ogeler: list[tuple], bos: str | None = None) -> list[ft.DropdownO
 
 def yukleniyor(metin: str = "Yükleniyor...") -> ft.Control:
     return ft.Row([ft.ProgressRing(width=20, height=20, stroke_width=2), ft.Text(metin)])
+
+
+def plan_ozeti(plan) -> str:
+    """Çalışma planından 'Pzt, Çar, Cum · 08:30–12:30' gibi kısa bilgi."""
+    plan = sorted(plan, key=lambda x: x.haftanin_gunu)
+    if not plan:
+        return "Çalışma planı yok"
+    gunler = ("Hafta içi her gün" if [x.haftanin_gunu for x in plan] == [0, 1, 2, 3, 4]
+              else ", ".join(GUN_KISA[x.haftanin_gunu] for x in plan))
+    return f"{gunler} · {plan[0].baslangic}–{plan[0].bitis}"

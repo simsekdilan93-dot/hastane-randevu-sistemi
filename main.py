@@ -17,18 +17,20 @@ from app.data.seed import doldur, tamamla
 from app.services.konteyner import Konteyner
 from app.ui.gorunumler.ana import AnaSayfaGorunumu, ProfilGorunumu
 from app.ui.gorunumler.belirti import BelirtiGorunumu
+from app.ui.gorunumler.doktorlar import DoktorYonetimiGorunumu
 from app.ui.gorunumler.gecmis import GecmisGorunumu
-from app.ui.gorunumler.giris import GirisGorunumu, KayitGorunumu, SifremiUnuttumGorunumu
+from app.ui.gorunumler.giris import EpostaDogrulaGorunumu, GirisGorunumu, KayitGorunumu, SifremiUnuttumGorunumu
 from app.ui.gorunumler.personel import PersonelGorunumu, SiraPanosuGorunumu
 from app.ui.gorunumler.randevu import RandevuAlGorunumu, RandevularimGorunumu
 from app.ui.gorunumler.yonetim import BildirimlerGorunumu, IstatistikGorunumu
 from app.ui.uygulama import Uygulama
 
 ROTALAR = {
-    "/giris": GirisGorunumu, "/kayit": KayitGorunumu, "/sifremi-unuttum": SifremiUnuttumGorunumu, "/ana": AnaSayfaGorunumu, "/profil": ProfilGorunumu,
+    "/giris": GirisGorunumu, "/kayit": KayitGorunumu, "/sifremi-unuttum": SifremiUnuttumGorunumu,
+    "/eposta-dogrula": EpostaDogrulaGorunumu, "/ana": AnaSayfaGorunumu, "/profil": ProfilGorunumu,
     "/belirti": BelirtiGorunumu, "/randevu-al": RandevuAlGorunumu, "/randevularim": RandevularimGorunumu,
     "/gecmis": GecmisGorunumu, "/personel": PersonelGorunumu, "/sira": SiraPanosuGorunumu,
-    "/istatistik": IstatistikGorunumu, "/bildirimler": BildirimlerGorunumu,
+    "/istatistik": IstatistikGorunumu, "/bildirimler": BildirimlerGorunumu, "/doktorlar": DoktorYonetimiGorunumu,
 }
 
 _konteyner: Konteyner | None = None

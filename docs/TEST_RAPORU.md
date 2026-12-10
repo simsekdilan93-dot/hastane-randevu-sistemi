@@ -1,6 +1,6 @@
 # Test Raporu (Hafta 13)
 
-**Araç:** pytest · **Komut:** `python -m pytest` · **Sonuç:** **210 test, 210 geçti, 0 kaldı** (~5–10 sn)
+**Araç:** pytest · **Komut:** `python -m pytest` · **Sonuç:** **241 test, 241 geçti, 0 kaldı** (~5–10 sn)
 
 ## Test dağılımı
 
@@ -12,9 +12,10 @@
 | `test_bildirim.py` | 18 | Hatırlatma zamanlaması, yeniden deneme, gerçek HTTP ile sahte SMS sunucusu |
 | `test_gecmis_istatistik.py` | 23 | Geçmiş erişim kuralları (G1–G3), filtreler, metrikler, sıra panosu, CSV |
 | `test_veritabani_ve_entegrasyon.py` | 11 | Migration, FK / CHECK / CASCADE / RESTRICT, transaction geri alma, sentetik veri, uçtan uca akış |
-| `test_sehir_ve_poliklinik.py` | 24 | 81 il ve hastane, her ilde her poliklinik, `tamamla` tekrar çalıştırılabilirlik, il filtresi (doktor, ilk boş saat, istatistik), Türkçe sıralama, yeni polikliniklere yönlendirme, iptal nedeni |
-| `test_arayuz_duman.py` | 6 | Her rolün her sayfası (masaüstü ve telefon genişliği), iptal penceresi ve düğmelere basılarak baştan sona "Şifremi unuttum" akışı; pencere açılmaz |
-| `test_parola_sifirlama.py` | 12 | Şifremi unuttum kuralları S1–S5 (hesap numaralandırma, kod özeti, süre, deneme sınırı, bekleme, oturum kapatma), SMS kanalı, Profil'den şifre değiştirme |
+| `test_sehir_ve_poliklinik.py` | 25 | 81 il ve hastane, her ilde her poliklinik, `tamamla` tekrar çalıştırılabilirlik, il filtresi (doktor, ilk boş saat, istatistik), Türkçe sıralama, yeni polikliniklere yönlendirme, iptal nedeni |
+| `test_arayuz_duman.py` | 12 | Her rolün her sayfası (masaüstü ve telefon genişliği), iptal penceresi; düğmelere basılarak baştan sona "Şifremi unuttum", kayıt sonrası e-posta doğrulama, saat değiştirme, KVKK silme penceresi ve koyu tema, yöneticinin doktor ekleyip planını düzenlemesi; pencere açılmaz |
+| `test_parola_sifirlama.py` | 21 | Şifremi unuttum kuralları S1–S5 (hesap numaralandırma, kod özeti, süre, deneme sınırı, bekleme, oturum kapatma), SMS kanalı, Profil'den şifre değiştirme |
+| `test_surum_1_2.py` | 27 | E-posta doğrulama (E1–E5), resmî tatil ve arife (K10), saat değiştirme (K11), bekleme listesi (B1–B4), KVKK veri indirme ve hesap silme (V1–V3), doktor yönetimi (P1–P4) |
 
 ## Birim testleri ve entegrasyon testleri
 
@@ -43,13 +44,17 @@
 | SMS 503 → 503 → 503 | 1, 2, 4 dk sonra yeniden dener, sonra `basarisiz` | `test_gecici_hatada_ustel...`, `test_max_deneme_sonrasi_basarisiz` |
 | SMS 401 | Yeniden denemez, hemen `basarisiz` | `test_kalici_hatada_hemen_basarisiz` |
 | Payda 0 olan oran | 0 (sıfıra bölme yok) | `test_oran_sifira_bolme` |
+| 29 Ekim'de ya da Kurban Bayramı arifesinde 14:00'e randevu | `IsKuraliHatasi` ("resmî tatil" / "arife") | `test_resmi_tatilde_randevu_verilmez` |
+| Taşınacak yeni saat doluysa | Eski randevu yerinde kalır (tek işlem) | `test_tasima_basarisizsa_eski_randevu_kalir` |
+| 2 saatten az kalan randevusu olan hasta hesabını siler | `IsKuraliHatasi`, hiçbir veri değişmez | `test_yakin_randevusu_olan_hesap_silinemez` |
+| Doktor planı gelecekteki bir randevuyu dışarıda bırakıyor | Plan kaydedilmez | `test_plan_degisikligi_ve_pasif_yapma_gelecek_randevuyu_korur` |
 | Kelimenin ortasında eşleşme ("kateşimiz" içinde "ateş") | Yanlış pozitif yok | `test_kelime_basi_eslesmesi_yanlis_pozitif_vermez` |
 
 ## Bulunan hatalar
 Testlerin bulduğu ve düzeltilen hatalar [HATA_LISTESI.md](HATA_LISTESI.md) dosyasında.
 
 ## Test edilmeyenler (dürüst sınırlamalar)
-- **Arayüz (Flet görünümleri):** Otomatik birim testi yok. Bunun yerine `tools/ekran_goruntusu.py` her rolle giriş yapıp tüm sayfaları açar, hata olup olmadığını kaydeder ve ekran görüntüsü alır (duman testi). İş mantığı servis katmanında olduğu için arayüz ince tutuldu.
+- **Arayüz (Flet görünümleri):** Görsel sonuç otomatik doğrulanmaz. `test_arayuz_duman.py` sayfaları sahte bir `page` ile kurar ve bazı düğmelere basar; ayrıca `tools/ekran_goruntusu.py` her rolle giriş yapıp tüm sayfaları açar, hata olup olmadığını kaydeder ve ekran görüntüsü alır (duman testi). İş mantığı servis katmanında olduğu için arayüz ince tutuldu.
 - **Gerçek Claude API çağrısı:** Ücretli ve deterministik olmadığı için otomatik testlerde yok. Sözleşme (istem, şema, doğrulama) sahte istemciyle test edilir. Gerçek çağrı `ANTHROPIC_API_KEY` tanımlıyken elle denenir.
 - **Gerçek SMS / SMTP sağlayıcısı:** Ücretli. Yerel sahte sunucuyla protokol düzeyinde test edilir.
 - **Eşzamanlı çoklu süreç yazma:** `BEGIN IMMEDIATE` ve UNIQUE indeks ile tasarım düzeyinde önlem alındı, ancak çok süreçli yük testi yapılmadı.

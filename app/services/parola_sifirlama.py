@@ -116,6 +116,8 @@ class ParolaSifirlamaServisi:
                 krepo = KullaniciRepository(bag)
                 krepo.parola_guncelle(kayit["kullanici_id"], parola_hashle(yeni, self.ayarlar.parola_iterasyon))
                 krepo.basarisiz_giris_kaydet(kayit["kullanici_id"], 0, None)                     # S5
+                # Kod e-postaya ulaştı: adresin sahibi olduğu kanıtlandı (doğrulanmamış hesap da açılır)
+                krepo.eposta_dogrulandi_isaretle(kayit["kullanici_id"])
                 OturumRepository(bag).kullanici_oturumlarini_sil(kayit["kullanici_id"])
                 repo.kullanildi_isaretle(eposta)
         # Deneme sayacı COMMIT edildikten sonra hata fırlatılır (yoksa geri alınırdı)

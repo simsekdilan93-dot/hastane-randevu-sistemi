@@ -34,6 +34,9 @@ SABLONLAR = {
     BildirimTuru.IPTAL: ("Randevunuz iptal edildi",
                          "Sayın {ad}, {tarih} saat {saat} tarihli #{no} numaralı randevunuz iptal edilmiştir."),
 }
+# Saat değiştirmede (K11) yeni randevu ONAY türüyle, bu metinle bildirilir
+TASIMA_SABLONU = "Sayın {ad}, randevunuz {tarih} saat {saat} olarak değiştirildi (yeni randevu no: #{no})."
+
 
 
 class BildirimServisi:
@@ -52,9 +55,10 @@ class BildirimServisi:
         alici = hasta.telefon if self.saglayici.kanal == "sms" else hasta.eposta
         return (alici or hasta.eposta), hasta.ad
 
-    def _olustur(self, bag, randevu: Randevu, tur: BildirimTuru, zaman: datetime) -> Bildirim:
+    def _olustur(self, bag, randevu: Randevu, tur: BildirimTuru, zaman: datetime,
+                 sablon: str | None = None) -> Bildirim:
         alici, ad = self._alici(bag, randevu)
-        _, sablon = SABLONLAR[tur]
+        sablon = sablon or SABLONLAR[tur][1]
         mesaj = sablon.format(ad=ad, tarih=randevu.baslangic.strftime("%d.%m.%Y"),
                               saat=randevu.baslangic.strftime("%H:%M"), no=randevu.id)
         return BildirimRepository(bag).ekle(Bildirim(randevu_id=randevu.id, tur=tur, kanal=self.saglayici.kanal,
@@ -76,6 +80,14 @@ class BildirimServisi:
     def randevu_iptal_edildi(self, bag: sqlite3.Connection, randevu: Randevu) -> None:
         BildirimRepository(bag).randevu_bekleyenlerini_iptal_et(randevu.id)
         self._olustur(bag, randevu, BildirimTuru.IPTAL, self.saat())
+
+    def randevu_tasindi(self, bag: sqlite3.Connection, eski: Randevu, yeni: Randevu) -> None:
+        # Eski randevunun hatırlatması iptal edilir; hastaya "iptal" değil "değiştirildi" mesajı gider
+        BildirimRepository(bag).randevu_bekleyenlerini_iptal_et(eski.id)
+        self._olustur(bag, yeni, BildirimTuru.ONAY, self.saat(), TASIMA_SABLONU)
+        zaman = self.hatirlatma_zamani(yeni.baslangic)
+        if zaman:
+            self._olustur(bag, yeni, BildirimTuru.HATIRLATMA, zaman)
 
     # ------------------------------------------------------------ gönderim
     def _geri_cekilme(self, deneme: int, bekle_sn: float | None) -> timedelta:
@@ -135,6 +147,8 @@ class BildirimZamanlayici:
 
     def __init__(self, servis: BildirimServisi, aralik_sn: float = 30.0):
         self.servis = servis
+        # Her turda bildirim kuyruğundan sonra çalışan ek işler (ör. bekleme listesi bildirimleri)
+        self.ek_isler: list[Callable[[], dict[str, int]]] = []
         self.aralik_sn = aralik_sn
         self._dur = threading.Event()
         self._is_parcacigi: threading.Thread | None = None
@@ -150,6 +164,8 @@ class BildirimZamanlayici:
         while not self._dur.is_set():
             try:
                 sonuc = self.servis.bekleyenleri_isle()
+                for is_ in self.ek_isler:
+                    sonuc.update(is_())
                 if any(sonuc.values()):
                     log.info("Bildirim turu: %s", sonuc)
             except Exception:

@@ -62,6 +62,9 @@ class CalismaPlaniRepository(BaseRepository[CalismaPlani]):
             (p.personel_id, p.haftanin_gunu, p.baslangic, p.bitis, p.slot_dakika)).lastrowid
         return p
 
+    def personel_planini_sil(self, personel_id: int) -> None:
+        self._calistir("DELETE FROM calisma_plani WHERE personel_id = ?", (personel_id,))
+
 
 class SehirRepository(BaseRepository[Sehir]):
     tablo = "sehir"
@@ -85,6 +88,11 @@ class HastaneRepository(BaseRepository[Hastane]):
     def tumu(self) -> list[Hastane]:
         return self._liste("SELECT hastane.*, sehir.ad AS sehir_adi FROM hastane"
                            " JOIN sehir ON sehir.id = hastane.sehir_id ORDER BY hastane.sehir_id, hastane.ad")
+
+    def sehrin(self, sehir_id: int) -> list[Hastane]:
+        return self._liste("SELECT hastane.*, sehir.ad AS sehir_adi FROM hastane"
+                           " JOIN sehir ON sehir.id = hastane.sehir_id WHERE hastane.sehir_id = ?"
+                           " ORDER BY hastane.ad", (sehir_id,))
 
     def ekle(self, h: Hastane) -> Hastane:
         h.id = self._calistir("INSERT INTO hastane (sehir_id, ad) VALUES (?, ?)", (h.sehir_id, h.ad)).lastrowid

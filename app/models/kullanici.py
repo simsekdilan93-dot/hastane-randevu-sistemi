@@ -30,6 +30,7 @@ class Kullanici(Varlik):
     soyad: str = ""
     telefon: str | None = None
     aktif: bool = True
+    eposta_dogrulandi: bool = True   # yeni hasta kaydı kod girilene kadar False (009)
     # Kapsülleme: parola hash'i dışarıya açık bir alan değildir, repr'de görünmez.
     _parola_hash: str = field(default="", repr=False)
 
@@ -117,5 +118,6 @@ class Yonetici(Kullanici):
             ("/sira", "Sıra Panosu"),
             ("/gecmis", "Hasta Geçmişi"),
             ("/istatistik", "İstatistikler"),
+            ("/doktorlar", "Doktorlar"),
             ("/bildirimler", "Bildirimler"),
         ]

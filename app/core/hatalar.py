@@ -44,3 +44,11 @@ class DisServisHatasi(UygulamaHatasi):
         super().__init__(mesaj)
         self.tekrar_denenebilir = tekrar_denenebilir
         self.bekle_sn = bekle_sn
+
+
+class EpostaDogrulanmamisHatasi(KimlikDogrulamaHatasi):
+    """Şifre doğru ama e-posta adresi henüz doğrulanmamış (yalnızca doğru şifreden sonra söylenir)."""
+
+    def __init__(self, mesaj: str, eposta: str):
+        super().__init__(mesaj)
+        self.eposta = eposta

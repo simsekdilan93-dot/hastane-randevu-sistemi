@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
-from app.data.repositories.base import BaseRepository, dt_yaz, tarih_oku
+from app.data.repositories.base import BaseRepository, dt_oku, dt_yaz, dt_yaz_sn, tarih_oku
 from app.models import Hasta, Kullanici, Personel, Rol, Yonetici
 
 
@@ -28,7 +28,8 @@ class KullaniciRepository(BaseRepository[Kullanici]):
 
     def _nesneye(self, s: sqlite3.Row) -> Kullanici:
         ortak = dict(id=s["id"], eposta=s["eposta"], ad=s["ad"], soyad=s["soyad"],
-                     telefon=s["telefon"], aktif=bool(s["aktif"]), _parola_hash=s["parola_hash"])
+                     telefon=s["telefon"], aktif=bool(s["aktif"]), _parola_hash=s["parola_hash"],
+                     eposta_dogrulandi=bool(s["eposta_dogrulandi"]))
         rol = Rol(s["rol"])
         if rol is Rol.HASTA:
             return Hasta(**ortak, hasta_id=s["hasta_id"], dogum_tarihi=tarih_oku(s["dogum_tarihi"]),
@@ -57,6 +58,18 @@ class KullaniciRepository(BaseRepository[Kullanici]):
             params.append(sehir_id)
         return self._liste(f"{self._secim_sql()} WHERE {kosul} ORDER BY kullanici.ad", params)
 
+    def personel_listesi(self, sehir_id: int | None = None, bolum_id: int | None = None) -> list[Personel]:
+        """Yönetici ekranı: pasif doktorlar dahil."""
+        kosul, params = ["kullanici.rol = 'personel'"], []
+        if sehir_id:
+            kosul.append("hs.sehir_id = ?")
+            params.append(sehir_id)
+        if bolum_id:
+            kosul.append("p.bolum_id = ?")
+            params.append(bolum_id)
+        return self._liste(f"{self._secim_sql()} WHERE {' AND '.join(kosul)}"
+                           " ORDER BY kullanici.aktif DESC, kullanici.ad, kullanici.soyad", params)
+
     def hasta_ara(self, metin: str = "", limit: int = 50) -> list[Hasta]:
         desen = f"%{metin}%"
         return self._liste(
@@ -70,14 +83,20 @@ class KullaniciRepository(BaseRepository[Kullanici]):
         ).fetchone()
 
     # --- Yazma -----------------------------------------------------------
-    def _kullanici_ekle(self, k: Kullanici, parola_hash: str) -> int:
+    def _kullanici_ekle(self, k: Kullanici, parola_hash: str, olusturma: datetime | None = None) -> int:
         imlec = self._calistir(
-            "INSERT INTO kullanici (eposta, parola_hash, rol, ad, soyad, telefon) VALUES (?, ?, ?, ?, ?, ?)",
-            (k.eposta, parola_hash, k.rol.value, k.ad, k.soyad, k.telefon))
+            "INSERT INTO kullanici (eposta, parola_hash, rol, ad, soyad, telefon, eposta_dogrulandi, olusturma)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%d %H:%M:%S', 'now', 'localtime')))",
+            (k.eposta, parola_hash, k.rol.value, k.ad, k.soyad, k.telefon, int(k.eposta_dogrulandi),
+             dt_yaz_sn(olusturma)))
         return imlec.lastrowid
 
-    def hasta_ekle(self, h: Hasta, parola_hash: str) -> Hasta:
-        h.id = self._kullanici_ekle(h, parola_hash)
+    def olusturma_zamani(self, kullanici_id: int) -> datetime | None:
+        s = self._calistir("SELECT olusturma FROM kullanici WHERE id = ?", (kullanici_id,)).fetchone()
+        return dt_oku(s[0]) if s else None
+
+    def hasta_ekle(self, h: Hasta, parola_hash: str, olusturma: datetime | None = None) -> Hasta:
+        h.id = self._kullanici_ekle(h, parola_hash, olusturma)
         h.hasta_id = self._calistir(
             "INSERT INTO hasta (kullanici_id, dogum_tarihi, cinsiyet, sehir_id) VALUES (?, ?, ?, ?)",
             (h.id, h.dogum_tarihi.isoformat(), h.cinsiyet, h.sehir_id)).lastrowid
@@ -103,6 +122,26 @@ class KullaniciRepository(BaseRepository[Kullanici]):
 
     def hasta_sehri_guncelle(self, hasta_id: int, sehir_id: int | None) -> None:
         self._calistir("UPDATE hasta SET sehir_id = ? WHERE id = ?", (sehir_id, hasta_id))
+
+    def eposta_dogrulandi_isaretle(self, kullanici_id: int) -> None:
+        self._calistir("UPDATE kullanici SET eposta_dogrulandi = 1 WHERE id = ?", (kullanici_id,))
+
+    def aktiflik_guncelle(self, kullanici_id: int, aktif: bool) -> None:
+        self._calistir("UPDATE kullanici SET aktif = ? WHERE id = ?", (int(aktif), kullanici_id))
+
+    def kullanici_sil(self, kullanici_id: int) -> None:
+        """Yalnızca hiç kullanılmamış (e-postası doğrulanmamış) hesaplar için: satır tamamen silinir."""
+        self._calistir("DELETE FROM kullanici WHERE id = ?", (kullanici_id,))
+
+    def anonimlestir(self, kullanici_id: int, parola_hash: str, zaman: datetime) -> None:
+        """KVKK: kimlik bilgileri silinir, satır (randevu/istatistik bütünlüğü için) kalır."""
+        self._calistir(
+            "UPDATE kullanici SET eposta = ?, ad = 'Silinmiş', soyad = 'Hesap', telefon = NULL, aktif = 0,"
+            " parola_hash = ?, silinme = ?, son_giris = NULL WHERE id = ?",
+            (f"silindi-{kullanici_id}@silindi.invalid", parola_hash, dt_yaz(zaman), kullanici_id))
+        # Doğum tarihinden yalnızca yıl kalır (yaş grubu istatistiği için), cinsiyet silinir
+        self._calistir("UPDATE hasta SET dogum_tarihi = substr(dogum_tarihi, 1, 4) || '-01-01', cinsiyet = NULL,"
+                       " sehir_id = NULL WHERE kullanici_id = ?", (kullanici_id,))
 
     def parola_guncelle(self, kullanici_id: int, parola_hash: str) -> None:
         self._calistir("UPDATE kullanici SET parola_hash = ? WHERE id = ?", (parola_hash, kullanici_id))

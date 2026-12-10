@@ -14,6 +14,7 @@
 | `006_indeks_iyilestirme.sql` | 13 | Düşük seçicilikli `ix_randevu_durum` indeksinin kaldırılması (aşağıya bakın) |
 | `007_sehir_hastane.sql` | 1.1 | `sehir` (81 il, id = plaka kodu) ve `hastane` tabloları; `personel.hastane_id`, `hasta.sehir_id` sütunları (`ALTER TABLE ... ADD COLUMN`) |
 | `008_parola_sifirlama.sql` | 1.1 | "Şifremi unuttum" kodları: e-posta, kod özeti, son geçerlilik, deneme sayısı (bkz. GUVENLIK_NOTU.md) |
+| `009_dogrulama_bekleme_kvkk.sql` | 1.2 | `kullanici.eposta_dogrulandi` (eski hesaplar için varsayılan 1, böylece güncelleme sonrası kimse kilitlenmez) ve `kullanici.silinme`; `eposta_dogrulama` kodları; `bekleme_listesi` |
 
 `Migrator.guncelle()` uygulama her açıldığında çalışır:
 1. `sema_surumu` tablosunu okur.
@@ -114,6 +115,26 @@ with db.islem() as bag:          # BEGIN IMMEDIATE
 ```
 
 `BEGIN IMMEDIATE` yazma kilidini en başta alır. "Kontrol et, sonra ekle" arasında başka bir işlem araya giremez, bu da yarış durumunu (race condition) önler. Yine de bir şekilde iki kayıt yazılmaya çalışılırsa UNIQUE indeks ikinciyi reddeder ve servis bunu `CakismaHatasi`na çevirir.
+
+### Sürüm 1.2 tabloları
+
+**`bekleme_listesi`**: hasta, bölüm, il, isteğe bağlı doktor tercihi (`personel_id` NULL ise "fark etmez") ve durum
+(`bekliyor` → `bildirildi` → `tamamlandi` / `cikti`). Yer açıldığında açılan saat ve doktor (`acilan_*`) kayda yazılır; mesaj
+zamanlayıcı tarafından gönderilir (`gonderildi`).
+
+| İndeks | Neden |
+|---|---|
+| `ux_bekleme_hasta_bolum (hasta_id, bolum_id) WHERE durum IN ('bekliyor','bildirildi')` | Kısmi benzersiz indeks: hasta aynı bölüm için listede bir kez bulunur (B1), ama listeden çıktıktan sonra yeniden yazılabilir |
+| `ix_bekleme_sira (bolum_id, durum, olusturma)` | "Bu bölümde sıradaki bekleyen kim?" sorgusu (FIFO) |
+
+**Saat değiştirme tek transaction'dır:** eski randevu `iptal` ("Yeni saate taşındı"), yenisi eklenir; yeni saat doluysa
+UNIQUE indeks reddeder, ROLLBACK ile eski randevu yerinde kalır.
+
+**Hesap silme (KVKK) tek transaction'dır:** oturumlar ve doğrulama/sıfırlama kodları silinir; gelecek randevular iptal edilir;
+bildirim metinleri boşaltılır; şikâyet metinleri ve yapay zekâ günlüğündeki metin silinir; bekleme kayıtları kapatılır;
+kullanıcı satırı silinmez, **anonimleştirilir** (ad "Silinmiş Hesap", e-posta `silindi-{id}@silindi.invalid`, telefon, cinsiyet
+ve il boş, doğum tarihinden yalnızca yıl, `aktif = 0`). Satır silinmez çünkü randevu ve muayene kayıtları ona yabancı anahtarla
+bağlıdır (`RESTRICT`) ve istatistikler bozulmamalıdır.
 
 ## Sentetik veri (KVKK)
 

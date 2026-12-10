@@ -17,6 +17,10 @@ from app.data.veritabani import Veritabani
 from app.integrations.bildirim_saglayicilar import BildirimSaglayici, saglayici_olustur
 from app.integrations.llm_istemci import AnthropicIstemcisi, LLMIstemcisi
 from app.services.parola_sifirlama import ParolaSifirlamaServisi
+from app.services.eposta_dogrulama import EpostaDogrulamaServisi
+from app.services.bekleme_servisi import BeklemeListesiServisi
+from app.services.kvkk_servisi import KvkkServisi
+from app.services.personel_yonetimi import PersonelYonetimServisi
 from app.services.auth_servisi import AuthServisi
 from app.services.belirti_servisi import BelirtiServisi
 from app.services.bildirim_servisi import BildirimServisi, BildirimZamanlayici
@@ -43,6 +47,12 @@ class Konteyner:
         self.randevu.dinleyici_ekle(self.bildirim)   # gözlemci kaydı: modül entegrasyonu
         self.zamanlayici = BildirimZamanlayici(self.bildirim)
         self.sifirlama = ParolaSifirlamaServisi(self.db, self.ayarlar, self.bildirim.saglayici, saat)
+        self.eposta_dogrulama = EpostaDogrulamaServisi(self.db, self.ayarlar, self.bildirim.saglayici, saat)
+        self.bekleme = BeklemeListesiServisi(self.db, self.bildirim.saglayici, saat)
+        self.randevu.dinleyici_ekle(self.bekleme)   # iptal/taşıma -> bekleme listesi
+        self.zamanlayici.ek_isler.append(self.bekleme.bildirimleri_gonder)
+        self.kvkk = KvkkServisi(self.db, self.ayarlar, self.randevu, saat)
+        self.personel_yonetimi = PersonelYonetimServisi(self.db, self.ayarlar, saat)
 
         kural = KuralTabanliYonlendirici()
         hibrit = None

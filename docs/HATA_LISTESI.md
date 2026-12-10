@@ -6,6 +6,7 @@ Test yazarken, ölçüm yaparken ve arayüzü gerçek istemcide çalıştırırk
 - **#9:** Exe elle çalıştırılarak bulundu ve aynı yolla doğrulandı.
 - **#5–#7:** Arayüz hataları. Otomatik birim testi yok; `tools/ekran_goruntusu.py` ile alınan ekran görüntüleriyle bulundu ve düzeltme yine ekran görüntüsüyle doğrulandı.
 - **#10–#13 (sürüm 1.1):** #10 tarihe bağlı olarak kırılan bir testle, #11 ve #12 kullanıcının gönderdiği ekran görüntüleriyle, #13 dağıtım zip'inin boyutuyla bulundu. #11 ve #12 sonrası pencere açmadan çalışan arayüz duman testi eklendi (`tests/test_arayuz_duman.py`).
+- **#15 (sürüm 1.2):** Arayüz duman testi yazılırken bulundu; servis testleri bunu göremezdi çünkü hata, servis hatasının arayüzde nasıl yorumlandığındaydı.
 
 | # | Modül | Hata | Nasıl bulundu | Düzeltme | Testi |
 |---|---|---|---|---|---|
@@ -23,6 +24,7 @@ Test yazarken, ölçüm yaparken ve arayüzü gerçek istemcide çalıştırırk
 | 12 | Arayüz (bölüm ve il listeleri) | "Çocuk Sağlığı" ve "Üroloji" listenin sonunda görünüyordu | Kullanıcının ekran görüntüsü | SQLite `ORDER BY` baytlara göre sıralar; Türkçe alfabe sırası için `turkce_sirala_anahtari` eklendi | `test_bolumler_turkce_alfabe_sirasinda`, `test_turkce_siralama_anahtari` |
 | 13 | Dağıtım (exe) | Dağıtım zip'i 66 MB'tan 126 MB'a çıktı | Derleme çıktısının boyutu; klasör boyutları tek tek incelendi | APK denemesi için kurulan `flet-cli`'nin PyInstaller hook'u istemciyi bir kez daha zip olarak ve kullanılmayan Pillow/Tk paketlerini ekliyordu; `hrys.spec` içinde dışarıda bırakıldı (68 MB) | Elle: yeni exe kuruldu ve açıldı, günlükte "App session started" görüldü |
 | 14 | Şifremi unuttum | Ekranda gösterilen kod "Kod hatalı" hatası veriyordu | Kullanıcı bildirimi; `parola_sifirlama` tablosunda isteğin kullanıcıya bağlanmadığı (`kullanici_id` boş) görüldü | Adres "@" işaretinden önce fazladan nokta ile yazılmıştı; hesap bulunamayınca S1 gereği işe yaramayan bir kod gösteriliyordu. E-posta deseni noktayla biten/başlayan ve art arda noktalı adresleri reddediyor; kod gönderilince adres alanı kilitleniyor ve kodun gittiği adres gösteriliyor; hata mesajı adresi kontrol etmeyi hatırlatıyor | `test_noktali_yazim_hatasi_adres_reddedilir`, `test_sifremi_unuttum_kod_gonderilince_adres_kilitlenir` |
+| 15 | KVKK (hesap silme) | Hesap silme penceresinde yanlış şifre yazan hasta oturumdan atılıp giriş ekranına gönderiliyordu | Arayüz duman testi yazılırken `guvenli()` sarmalayıcısının `KimlikDogrulamaHatasi`nı "oturum geçersiz" olarak yorumladığı görüldü | Yanlış şifre `DogrulamaHatasi` olarak bildiriliyor; oturum açık kalıyor, hesap silinmiyor | `test_hesap_silme_anonimlestirir`, `test_profil_kvkk_ve_tema` |
 
 ## Ayrıntılar
 

@@ -15,13 +15,17 @@ Aynı kod tabanından **Windows masaüstü uygulaması (exe)** ve **Android uygu
 
 | Modül | Hafta | Öne çıkanlar |
 |---|---|---|
-| Kimlik doğrulama | 5 | PBKDF2 (600 000 tur), sunucu tarafı oturum, 5 hatalı denemede kilit, **şifremi unuttum** (6 haneli süreli kod), rol tabanlı erişim (hasta / doktor / yönetici) |
-| Randevu | 6 | **81 il**, 33 poliklinik; il → bölüm → **doktor seçimi** → gün → saat adımları, **üç katmanlı çakışma önleme**, durum makinesi, hastanın neden seçerek iptal etmesi |
+| Kimlik doğrulama | 5 | PBKDF2 (600 000 tur), sunucu tarafı oturum, 5 hatalı denemede kilit, **şifremi unuttum** ve **kayıtta e-posta doğrulama** (6 haneli süreli kod), rol tabanlı erişim (hasta / doktor / yönetici) |
+| Randevu | 6 | **81 il**, 33 poliklinik; il → bölüm → **doktor seçimi** → gün → saat adımları, **üç katmanlı çakışma önleme**, durum makinesi, hastanın neden seçerek iptal etmesi, **saatini değiştirme** (tek işlemde taşıma), **resmî tatil ve arife günlerinde** randevu verilmemesi |
 | Belirti → bölüm | 7 | Türkçe metin eşleştirme, ağırlıklı kurallar, güven yüzdesi, **acil uyarısı (112)** |
 | Bildirim | 9 | Onay ve hatırlatma (24 saat / 2 saat önce), SMS / e-posta API, yeniden deneme (üstel geri çekilme) |
 | Yapay zekâ | 10 | Claude API, JSON şemalı çıktı, çıktı doğrulama, kural tabanlıya geri dönüş |
 | Hasta geçmişi | 11 | Zaman çizelgesi, en az yetki ilkesi, filtreler |
 | İstatistik | 12 | Doluluk, iptal ve gelmeme oranları, saat / gün dağılımı, sıra panosu, CSV dışa aktarma |
+| Bekleme listesi | 1.2 | Boş saat yoksa listeye yazılma; iptal ya da taşımayla yer açılınca sıradaki hastaya bildirim |
+| Doktor yönetimi | 1.2 | Yönetici doktor ekler, çalışma planını düzenler, pasif/aktif yapar (gelecek randevuları korunur) |
+| KVKK | 1.2 | **Verilerimi indir** (JSON) ve **hesabımı sil** (randevular iptal, kişisel veriler anonimleştirilir) |
+| Görünüm | 1.2 | **Koyu tema** (tercih saklanır), geniş ekranda kenar çubuğu, telefonda çekmece menü |
 
 ## Hızlı başlangıç
 
@@ -67,7 +71,7 @@ Belirti ekranındaki **"Yapay zekâ ile değerlendir"** anahtarı bundan sonra e
 ## Testler
 
 ```bash
-python -m pytest        # 210 test, ~10 sn
+python -m pytest        # 241 test, ~10 sn
 ```
 
 Ayrıntılar: [docs/TEST_RAPORU.md](docs/TEST_RAPORU.md). Arayüz duman testi ve ekran görüntüleri:
@@ -144,3 +148,5 @@ Python 3.11 · [Flet](https://flet.dev) 1.1.4 (Flutter) · SQLite (saf SQL, para
 - Yönlendirme kuralları tıbbi olarak doğrulanmamıştır.
 - Sentetik veri seyrek olduğu için doluluk oranları düşük görünür. Örnek randevular yalnızca Ankara'dadır; istatistik ekranı bu yüzden önce en yoğun ili gösterir.
 - Hastane adları ve doktorlar sentetiktir; her ilde tek bir hastane vardır.
+- Dinî bayram tarihleri 2025–2027 için tanımlıdır (`app/core/tatiller.py`); sonraki yıllar eklenmelidir, eklenmezse günlüğe uyarı yazılır.
+- E-posta doğrulama ve şifre sıfırlama kodları demo modunda (bildirim kanalı `konsol`) ekranda gösterilir; gerçek kullanımda `.env` ile e-posta kanalı açılmalıdır.

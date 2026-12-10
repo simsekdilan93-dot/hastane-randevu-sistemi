@@ -14,6 +14,7 @@ import logging
 import os
 import sys
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parent.parent
@@ -161,6 +162,41 @@ async def main(page: ft.Page):
     dugme = bul(page, lambda c: isinstance(c, ft.FilledButton) and c.content == "Kod gönder")
     dugme.on_click(None)
     await cek("sifremi_unuttum_kod_gonderildi")
+
+    # --- Sürüm 1.2 ekranları (sona eklendi) -------------------------------------------
+    from app.ui.gorunumler.giris import eposta_dogrulamaya_git
+    k.auth.kayit_ol(eposta="ekran.kayit@ornek.test", parola="Ekran1234", parola_tekrar="Ekran1234", ad="Ekran",
+                    soyad="Görüntüsü", dogum_tarihi="1995-05-05")
+    eposta_dogrulamaya_git(app, "ekran.kayit@ornek.test"); await cek("eposta_dogrulama")
+
+    giris("hasta")
+    hasta = app.aktor()
+    r = next((x for x in k.randevu.randevularim(hasta) if x.durum.aktif_mi
+              and x.baslangic > k.randevu.saat() + timedelta(hours=3)), None)
+    kard = next(b for b in k.randevu.bolumler() if b.kod != "KBB")
+    try:
+        k.bekleme.ekle(hasta, kard.id, hasta.sehir_id)
+    except Exception as e:  # noqa: BLE001 - kayıt zaten varsa sorun değil
+        print("bekleme:", e, flush=True)
+    git("/randevularim"); await cek("hasta_randevularim_bekleme")
+    if r:
+        git("/randevu-al", tasinan_id=r.id, doktor_id=r.personel_id); await cek("hasta_saat_degistir")
+    else:
+        HATALAR.append("saat değiştirme: uygun randevu bulunamadı")
+    git("/profil")
+    app.tema_degistir(); await cek("koyu_hasta_profil", 1.5)
+    git("/ana"); await cek("koyu_hasta_ana")
+    git("/randevu-al", bolum_id=kbb.id); await cek("koyu_hasta_randevu_al")
+    app.cikis(); await cek("koyu_giris")
+    giris("yonetici")
+    git("/doktorlar"); await cek("koyu_yonetici_doktorlar")
+    app.tema_degistir()
+    git("/doktorlar", yeni=True); await cek("yonetici_doktor_ekle")
+    ilk = k.personel_yonetimi.doktorlar(app.aktor(), 6, kbb.id)
+    if ilk:
+        git("/doktorlar", sehir_id=6, bolum_id=kbb.id, duzenlenen=ilk[0].personel_id)
+        await cek("yonetici_plan_duzenle")
+    app.cikis()
 
     sonuc = KOK / "docs" / "ekranlar" / "_sonuc.txt"
     sonuc.write_text("\n".join(HATALAR) or "HATA YOK", encoding="utf-8")

@@ -7,9 +7,10 @@ from typing import Callable
 from app.config import Ayarlar
 from app.core import dogrulama as d
 from app.core.guvenlik import parola_dogrula, parola_hashle, token_ozeti, token_uret, yeniden_hashlenmeli
-from app.core.hatalar import DogrulamaHatasi, KimlikDogrulamaHatasi
+from app.core.hatalar import DogrulamaHatasi, EpostaDogrulanmamisHatasi, KimlikDogrulamaHatasi
 from app.data.repositories import BolumRepository, KullaniciRepository, OturumRepository, SehirRepository
 from app.data.repositories.base import dt_oku
+from app.data.repositories.dogrulama_repo import EpostaDogrulamaRepository
 from app.data.veritabani import Veritabani
 from app.models import Hasta, Kullanici, Personel, Rol
 from app.services.yetki import yetki
@@ -39,15 +40,27 @@ class AuthServisi:
             raise DogrulamaHatasi("Cinsiyet K, E ya da D olmalıdır.")
         hasta = Hasta(eposta=eposta, ad=d.zorunlu(ad, "Ad"), soyad=d.zorunlu(soyad, "Soyad"),
                       telefon=d.telefon(telefon), dogum_tarihi=dt, cinsiyet=cinsiyet or None,
-                      sehir_id=sehir_id or None)
+                      sehir_id=sehir_id or None, eposta_dogrulandi=False)   # kod girilene kadar giriş yok
         parola_hash = parola_hashle(parola, self.ayarlar.parola_iterasyon)
         with self.db.islem() as bag:
             repo = KullaniciRepository(bag)
             if hasta.sehir_id and not SehirRepository(bag).var_mi(hasta.sehir_id):
                 raise DogrulamaHatasi("Geçersiz il.")
-            if repo.eposta_ile(eposta):
-                raise DogrulamaHatasi("Bu e-posta adresiyle kayıtlı bir hesap var.")
-            return repo.hasta_ekle(hasta, parola_hash)
+            mevcut = repo.eposta_ile(eposta)
+            if mevcut:
+                if not self._eski_dogrulanmamis_hesap_mi(bag, mevcut):
+                    raise DogrulamaHatasi("Bu e-posta adresiyle kayıtlı bir hesap var.")
+                repo.kullanici_sil(mevcut.id)          # E5: hiç kullanılmamış hesap yeni kayda yer açar
+            return repo.hasta_ekle(hasta, parola_hash, olusturma=self.saat())
+
+    def _eski_dogrulanmamis_hesap_mi(self, bag, k: Kullanici) -> bool:
+        """24 saattir doğrulanmamış ve hiç randevusu olmayan hasta hesabı (bkz. eposta_dogrulama.py E5)."""
+        if k.eposta_dogrulandi or not isinstance(k, Hasta):
+            return False
+        randevu_var = bag.execute("SELECT 1 FROM randevu WHERE hasta_id = ? LIMIT 1", (k.hasta_id,)).fetchone()
+        zamanlar = [z for z in (KullaniciRepository(bag).olusturma_zamani(k.id),
+                                EpostaDogrulamaRepository(bag).son_istek_zamani(k.id)) if z]
+        return not randevu_var and (not zamanlar or self.saat() - max(zamanlar) >= timedelta(hours=24))
 
     @yetki(Rol.YONETICI)
     def personel_olustur(self, aktor: Kullanici, *, eposta: str, parola: str, ad: str, soyad: str,
@@ -94,6 +107,10 @@ class AuthServisi:
                     f"Çok fazla hatalı deneme. Hesap {self.ayarlar.kilit_dakika} dakika kilitlendi."
                     if yeni_kilit else GENEL_GIRIS_HATASI)
                 hata_firlat = hata
+            elif not kullanici.eposta_dogrulandi:
+                # Yalnızca şifre doğruysa söylenir: hesabın varlığı şifresiz öğrenilemez
+                hata_firlat = EpostaDogrulanmamisHatasi(
+                    "E-posta adresiniz henüz doğrulanmadı. Adresinize gönderilen kodu girin.", kullanici.eposta)
             else:
                 hata_firlat = None
                 repo.basarili_giris_kaydet(kullanici.id, simdi)

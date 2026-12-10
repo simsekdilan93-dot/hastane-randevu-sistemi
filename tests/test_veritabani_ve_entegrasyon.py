@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.config import Ayarlar
+from app.core.hatalar import KimlikDogrulamaHatasi
 from app.data.migrator import Migrator
 from app.data.seed import DEMO_HESAPLAR, doldur
 from app.data.veritabani import Veritabani
@@ -15,7 +16,7 @@ from tests.conftest import SabitSaat
 
 def test_migrationlar_sirali_ve_tekrar_calistirilabilir(k):
     m = Migrator(k.db)
-    assert m.mevcut_surum() == 8
+    assert m.mevcut_surum() == 9
     assert m.guncelle() == []                       # ikinci çalıştırma hiçbir şey yapmaz
     assert k.uygulanan_migrationlar[0] == "001_cekirdek_sema.sql"
 
@@ -88,6 +89,10 @@ def test_uctan_uca_hasta_akisi(ayarlar, saglayici):
 
     kont.auth.kayit_ol(eposta="yeni@ornek.test", parola="Parola123", parola_tekrar="Parola123", ad="Yeni",
                        soyad="Hasta", dogum_tarihi="1990-01-01", telefon="+90 555 000 9999")
+    # Yeni hesap e-posta doğrulanana kadar giriş yapamaz (sürüm 1.2)
+    with pytest.raises(KimlikDogrulamaHatasi, match="doğrulanmadı"):
+        kont.auth.giris("yeni@ornek.test", "Parola123")
+    kont.eposta_dogrulama.dogrula("yeni@ornek.test", kont.eposta_dogrulama.kod_gonder("yeni@ornek.test").demo_kodu)
     token, hasta = kont.auth.giris("yeni@ornek.test", "Parola123")
     hasta = kont.auth.dogrula(token)
 

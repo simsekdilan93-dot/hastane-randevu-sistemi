@@ -3,16 +3,24 @@ from __future__ import annotations
 
 import flet as ft
 
-# --- Palet: tek ana renk (koyu teal) + nötr gri-mavi tonlar -------------------------------
-ANA_RENK = "#0F766E"        # düğmeler, seçili menü, vurgular
-ANA_ACIK = "#14B8A6"        # renk geçişlerinin açık ucu
-ANA_KOYU = "#134E4A"        # kenar çubuğu, başlıklar
-ANA_SOLUK = "#CCFBF1"       # seçili öğe zemini, simge daireleri
-ZEMIN = "#F3F6F8"           # sayfa zemini (kartlar bunun üstünde beyaz durur)
-YUZEY = ft.Colors.WHITE
-KENARLIK = "#E2E8F0"
-METIN = "#0F172A"
-SOLUK_METIN = "#64748B"
+# --- Palet ------------------------------------------------------------------------------
+# Marka renkleri sabittir (renk geçişli tanıtım alanları her iki temada aynı görünür).
+MARKA = "#0F766E"
+MARKA_ACIK = "#14B8A6"
+MARKA_KOYU = "#134E4A"
+MARKA_SOLUK = "#CCFBF1"     # renk geçişi üstündeki ikincil yazı
+# Arayüzün geri kalanı tema rollerini kullanır: açık/koyu temada değerleri uygulama.py'deki
+# AÇIK_RENKLER / KOYU_RENKLER belirler, böylece aynı kod iki temada da okunaklı kalır.
+ANA_RENK = ft.Colors.PRIMARY                  # düğmeler, seçili menü, vurgular
+ANA_ACIK = MARKA_ACIK                         # üzerine gelince vurgulanan kenarlık
+ANA_KOYU = ft.Colors.ON_PRIMARY_CONTAINER     # açık zemin üstündeki ana renkli yazı
+ANA_SOLUK = ft.Colors.PRIMARY_CONTAINER       # seçili öğe zemini, simge daireleri
+ZEMIN = ft.Colors.SURFACE_CONTAINER_LOW       # sayfa zemini (kartlar bunun üstünde durur)
+YUZEY = ft.Colors.SURFACE                     # kart zemini
+YUZEY_VURGU = ft.Colors.SURFACE_CONTAINER_HIGH
+KENARLIK = ft.Colors.OUTLINE_VARIANT
+METIN = ft.Colors.ON_SURFACE
+SOLUK_METIN = ft.Colors.ON_SURFACE_VARIANT
 
 # Durum renkleri: (açık zemin, koyu yazı) çifti; rozetler dolu değil "yumuşak" görünür
 DURUM_TONLARI = {
@@ -81,7 +89,7 @@ def bilgi_kutusu(metin: str, tur: str = "bilgi") -> ft.Container:
 
 def bos_durum(metin: str, ikon=ft.Icons.INBOX_OUTLINED) -> ft.Control:
     return ft.Container(
-        ft.Column([simge_dairesi(ikon, SOLUK_METIN, "#EEF2F6", 64), ft.Text(metin, color=SOLUK_METIN)],
+        ft.Column([simge_dairesi(ikon, SOLUK_METIN, YUZEY_VURGU, 64), ft.Text(metin, color=SOLUK_METIN)],
                   horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=12),
         padding=30, alignment=ft.Alignment.CENTER)
 

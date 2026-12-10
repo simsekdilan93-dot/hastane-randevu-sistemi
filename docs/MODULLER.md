@@ -42,6 +42,8 @@ Geçişler `RandevuDurumu.gecebilir_mi()` içinde tanımlıdır. "İptal edilen 
 | K7 | Hasta son 2 saatte iptal edemez; personel nedenle iptal edebilir | Son dakika iptalleri slotu boşa harcar |
 | K8 | Durum geçişleri durum makinesine uyar ve geçmişe yazılır | Denetim izi |
 | K9 | Sahiplik: hasta kendi, personel kendi bölümünün randevusunu yönetir | Erişim kontrolü |
+| K10 | Resmî tatillerde randevu verilmez; arife günlerinde ve 28 Ekim'de 13:00'ten sonra verilmez (`app/core/tatiller.py`) | Hastane poliklinikleri o günlerde kapalıdır |
+| K11 | "Saatini değiştir": aynı bölümde yeni saat; tek transaction (yeni saat alınamazsa eskisi kalır); hastaya K7 uygulanır | Hasta önce iptal edip sonra yeni saat ararsa eski saatini de kaybedebilir |
 
 ### Çakışma nasıl engelleniyor? (üç katman)
 1. **Arayüz:** Dolu slotlar devre dışı düğme olarak gösterilir. Bu yalnızca kolaylık içindir, güvenlik sağlamaz.
@@ -57,6 +59,25 @@ Geçişler `RandevuDurumu.gecebilir_mi()` içinde tanımlıdır. "İptal edilen 
    - Durum `iptal` yapılır, iptal nedeni ve durum geçmişi yazılır.
    - Dinleyiciler (bildirim modülü) haberdar edilir: bekleyen hatırlatma iptal edilir, İPTAL bildirimi kuyruğa alınır.
 3. Slot UNIQUE indeksin dışında kaldığı için hemen başka hastaya verilebilir.
+
+### Bekleme listesi (sürüm 1.2)
+Randevu Al ekranında hasta "Bekleme listesine yazıl" diyebilir (bölüm, il ve isteğe bağlı doktor).
+| No | Kural |
+|---|---|
+| B1 | Hasta bir bölüm için listede en fazla bir kez bulunur (kısmi UNIQUE indeks). |
+| B2 | Bir randevu iptal edilince ya da taşınınca, o bölüm ve ildeki sıradaki uygun hastaya (ilk gelen önce; doktor tercihi yoksa ya da aynı doktorsa) "yer açıldı" bildirimi kuyruğa alınır. Saat **ayrılmaz**, ilk alan alır; başkası alırsa hasta sıraya geri döner. 30 dakikadan az kalan saatler bildirilmez. |
+| B3 | Hasta o bölümden randevu alınca listedeki kaydı kapanır. |
+| B4 | Bildirim metninde bölüm adı yoktur (SMS kilit ekranında hassas sağlık bilgisi görünmesin); ayrıntı uygulamadadır. |
+
+Bekleme listesi servisi, bildirim modülü gibi bir `RandevuDinleyici`dir; randevu servisi onu tanımaz.
+
+### Doktor yönetimi (sürüm 1.2, yalnızca yönetici)
+| No | Kural |
+|---|---|
+| P1 | Yalnızca yönetici (servis katmanında `@yetki`). |
+| P2 | Plan: en az bir gün, SS:DD saatler, başlangıç < bitiş, randevu süresi 10/15/20/30 dk, günde en az bir randevu sığmalı. |
+| P3 | Gelecekteki aktif bir randevuyu plan dışında bırakan değişiklik ve gelecek randevusu olan doktoru pasif yapma reddedilir. |
+| P4 | Doktor ve planı tek transaction'da eklenir. |
 
 ### Diğer modüllerle entegrasyon
 - **Bildirim:** Gözlemci deseni. `RandevuServisi` yalnızca `RandevuDinleyici` arayüzünü bilir, bildirim modülünü tanımaz.

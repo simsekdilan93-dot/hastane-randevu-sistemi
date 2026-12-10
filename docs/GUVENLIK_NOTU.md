@@ -61,6 +61,43 @@ Akış: e-posta → 6 haneli kod (e-posta ya da SMS kanalıyla) → kod + yeni �
 
 **Şifre değiştirme (Profil):** mevcut şifre doğrulanır, yeni şifre iki kez yazılır ve eskisiyle aynı olamaz; değişince diğer oturumlar kapanır.
 
+## E-posta doğrulama (sürüm 1.2)
+
+Kod: `app/services/eposta_dogrulama.py` · Tablo: `eposta_dogrulama` (migration 009) · Testler: `tests/test_surum_1_2.py`
+
+Yeni kayıt olan hasta, adresine gelen 6 haneli kodu girene kadar giriş yapamaz. Böylece başkasının adresiyle hesap açılamaz
+ve şifre sıfırlama kodlarının gerçekten hesabın sahibine gittiği bilinir.
+
+| Kural | Uygulama |
+|---|---|
+| E1 Kodun saklanması | `secrets` ile üretilir, yalnızca SHA-256 özeti saklanır (S2 ile aynı). |
+| E2 Süre | 15 dakika geçerlidir; yeni kod istenince eskisi geçersiz olur. |
+| E3 Kaba kuvvete karşı | Koda en fazla 5 hatalı deneme; aynı adrese 60 saniye içinde ikinci kod gönderilmez. |
+| E4 Hesap numaralandırmaya karşı | "Kodu yeniden gönder" kayıtsız ya da zaten doğrulanmış adres için de aynı mesajı verir. |
+| E5 Yanlış adresle kayıt | Doğrulanmamış ve randevusu olmayan bir hesap, son koddan 24 saat sonra aynı adresle yeniden kayda yer açar (adres sahibi kilitlenmez). |
+
+- Doğru şifreyle giriş yapan ama adresi doğrulanmamış kullanıcıya oturum **açılmaz**; doğrulama ekranına yönlendirilir.
+- "Şifremi unuttum" ile şifresini yenileyen kullanıcının adresi de doğrulanmış sayılır (kodu o adrese gelmiştir).
+- Sürüm 1.2'den önce açılmış hesaplar doğrulanmış kabul edilir (migration'daki varsayılan değer), güncelleme kimseyi kilitlemez.
+
+## KVKK: verilerimi indir ve hesabımı sil (sürüm 1.2)
+
+Kod: `app/services/kvkk_servisi.py` · Arayüz: Profil > "Kişisel verilerim (KVKK)"
+
+- **Verilerimi indir** (KVKK m.11, bilgi talep hakkı): profil, randevular ve durum geçmişleri, şikâyet kayıtları,
+  bildirimler ve bekleme listesi tek bir JSON dosyasına yazılır (`İndirilenler/HRYS-verilerim-…json`). Parola özeti,
+  oturum ve kod özetleri dosyaya **girmez**.
+- **Hesabımı sil:**
+
+| Kural | Uygulama |
+|---|---|
+| V1 Kimlik | Mevcut şifre istenir; ayrıca onay kutusu işaretlenmeden düğme açılmaz. Yanlış şifre oturumu kapatmaz. |
+| V2 Yakın randevu | 2 saatten az kalan randevu varsa (K7 ile aynı gerekçe) silme reddedilir; diğer gelecek randevular iptal edilir ve saatleri başka hastalara açılır. |
+| V3 Tek işlem | Silme, anonimleştirme ve iptaller tek transaction'dadır; biri başarısız olursa hiçbir şey değişmez. Ayrıntı: [VERITABANI.md](VERITABANI.md#sürüm-12-tabloları). |
+
+Kayıt satırı tamamen silinmez, **anonimleştirilir**: randevu ve muayene kayıtları (sağlık kurumunun saklama yükümlülüğü ve
+istatistikler) kimliksiz olarak kalır; kişiyi tanımlayan ad, iletişim bilgileri, şikâyet metinleri ve bildirim içerikleri silinir.
+
 ## Rol tabanlı erişim
 
 Yetki kontrolü **iş katmanında** yapılır, yalnızca arayüzde değil:
@@ -73,7 +110,7 @@ def durum_degistir(self, aktor, randevu_id, yeni, aciklama=None): ...
 Sahiplik (nesne düzeyinde yetki) ayrıca kontrol edilir:
 - Hasta yalnızca kendi randevularını ve geçmişini görür.
 - Personel yalnızca kendi bölümünün randevularını yönetir.
-- Yalnızca yönetici personel hesabı açabilir.
+- Yalnızca yönetici personel hesabı açabilir, doktor planını değiştirebilir ve doktoru pasif yapabilir (P1).
 
 **Yetkisiz kullanıcı korumalı sayfaya giderse:**
 - Giriş yapmamışsa giriş ekranına yönlendirilir.
@@ -89,7 +126,7 @@ Sahiplik (nesne düzeyinde yetki) ayrıca kontrol edilir:
 | A03 Enjeksiyon | Tüm SQL sorguları parametreli. LLM isteminde kullanıcı metni `<belirti_metni>` içinde veri olarak işaretlenir. |
 | A04 Güvensiz tasarım | Çakışma kontrolü veritabanında da (UNIQUE indeks). Durum makinesi geçersiz geçişleri engeller. |
 | A05 Yanlış yapılandırma | Gizli anahtarlar `.env` / ortam değişkeninde, `.gitignore`'da |
-| A07 Kimlik doğrulama hataları | Kilitleme, genel hata mesajı, oturum süreleri, parola politikası, güvenli şifre sıfırlama (S1–S5) |
+| A07 Kimlik doğrulama hataları | Kilitleme, genel hata mesajı, oturum süreleri, parola politikası, güvenli şifre sıfırlama (S1–S5), e-posta doğrulama (E1–E5) |
 | A09 Günlükleme eksikliği | Randevu durum geçmişi (kim, ne zaman), AI çağrı günlüğü, bildirim deneme kayıtları |
 
 ## Bilinen sınırlamalar

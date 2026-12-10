@@ -23,7 +23,7 @@ Asistan dosya okuyup yazabiliyor, terminalde komut çalıştırabiliyor (test, d
 | Alan | Yapay zekânın katkısı | İnsan denetimi / doğrulama |
 |---|---|---|
 | Mimari ve şema | Katmanlı yapı, ER modeli, migration'lar | Yönergedeki teslim listesiyle karşılaştırma |
-| İş kuralları (K1–K9, B1–B5, G1–G3) | Kuralların tanımı ve kodu | Her kural için ayrı test (198 test) |
+| İş kuralları (K1–K11, B1–B5, G1–G3; sürüm 1.2'de E1–E5, B1–B4 bekleme listesi, V1–V3, P1–P4) | Kuralların tanımı ve kodu | Her kural için ayrı test (241 test) |
 | Güvenlik | PBKDF2, oturum, kilit, rol kontrolü | Testler + güvenlik notu |
 | Arayüz | Flet görünümleri | Gerçek istemcide çalıştırma + ekran görüntüleri |
 | Belgeler | Taslaklar | Kodla tutarlılık kontrolü (ör. test adlarının gerçekten var olması) |
@@ -41,6 +41,8 @@ Yapay zekâ çıktısı **doğrulanmadan** kabul edilmedi. Doğrulama sırasınd
 | 6 | Test raporunda var olmayan bir test örneğinden ("kalça/kal") söz etti | Rapor, gerçek test kodu okunarak düzeltildi |
 | 7 | Paralel indirme betiğinde birbiriyle çelişen `curl` seçenekleri kullandı (`-C -` ile `-r`) | Komut çıktısı incelendi, betik düzeltildi |
 | 8 | Ekran görüntüsü aracına ekranın tamamını kopyalayan bir yedek yöntem ekledi. Pencere öne gelemeyince başka bir uygulamanın kişisel içeriği yakalandı | Görüntüler incelenirken fark edildi. Dosyalar hemen silindi, yöntem kaldırıldı. Yalnızca uygulamanın kendi içeriğini yakalayan `ft.Screenshot` kullanıldı. |
+| 9 | Hesap silmede yanlış şifre için "oturum geçersiz" anlamına gelen hata türünü kullandı; kullanıcı oturumdan atılıyordu | Arayüz duman testi yazılırken (#15) |
+| 10 | Dinî bayram tarihlerini (2027) bellekten yazdı | 2027 tarihleri resmî takvimi aktaran haber kaynaklarıyla karşılaştırıldı; doğru çıktı |
 
 **Çıkarılan ders:** Yapay zekâ akıcı ve kendinden emin kod yazar, ama "çalışıyor gibi görünmek" ile "doğru olmak" aynı şey değildir. Testler, ölçüm ve uygulamayı gerçekten çalıştırıp bakmak zorunludur. Özellikle 8. madde, otomasyon araçlarının bile **gizlilik** açısından denetlenmesi gerektiğini gösterdi.
 

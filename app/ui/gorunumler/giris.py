@@ -5,9 +5,9 @@ from datetime import date
 
 import flet as ft
 
-from app.core.hatalar import UygulamaHatasi
+from app.core.hatalar import EpostaDogrulanmamisHatasi, KimlikDogrulamaHatasi, UygulamaHatasi
 from app.data.seed import DEMO_HESAPLAR
-from app.ui.bilesenler import ANA_ACIK, ANA_KOYU, ANA_RENK, METIN, SOLUK_METIN, YUZEY, bilgi_kutusu
+from app.ui.bilesenler import MARKA, MARKA_ACIK, MARKA_KOYU, MARKA_SOLUK, METIN, SOLUK_METIN, YUZEY, bilgi_kutusu
 from app.ui.gorunumler.ortak import secenekler, tarih_secici
 from app.ui.uygulama import Gorunum, Uygulama
 
@@ -18,6 +18,15 @@ OZELLIKLER = [
 ]
 
 
+def eposta_dogrulamaya_git(app: Uygulama, eposta: str) -> None:
+    """Doğrulama kodunu gönderir ve doğrulama ekranını açar (bekleme süresi dolmadıysa yalnızca ekranı açar)."""
+    try:
+        sonuc = app.k.eposta_dogrulama.kod_gonder(eposta)
+        app.git("/eposta-dogrula", eposta=eposta, mesaj=sonuc.mesaj, demo_kodu=sonuc.demo_kodu)
+    except UygulamaHatasi as e:
+        app.git("/eposta-dogrula", eposta=eposta, mesaj=e.mesaj)
+
+
 def _tanitim_paneli() -> ft.Control:
     """Geniş ekranda giriş sayfalarının solundaki renk geçişli tanıtım alanı."""
     def ozellik(ikon, baslik, alt):
@@ -25,7 +34,7 @@ def _tanitim_paneli() -> ft.Control:
             ft.Container(ft.Icon(ikon, color=ft.Colors.WHITE, size=22), width=46, height=46, border_radius=14,
                          bgcolor=ft.Colors.with_opacity(0.16, ft.Colors.WHITE), alignment=ft.Alignment.CENTER),
             ft.Column([ft.Text(baslik, color=ft.Colors.WHITE, weight=ft.FontWeight.W_600, size=15),
-                       ft.Text(alt, color="#CCFBF1", size=13)], spacing=0, expand=True),
+                       ft.Text(alt, color=MARKA_SOLUK, size=13)], spacing=0, expand=True),
         ], spacing=14)
 
     def daire(boyut, **konum):
@@ -37,7 +46,7 @@ def _tanitim_paneli() -> ft.Control:
                 ft.Text("HRYS", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE)], spacing=12),
         ft.Container(expand=True),
         ft.Text("Doğru bölüme,\ndoğru zamanda.", size=38, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
-        ft.Text("Hastane Randevu ve Yönlendirme Sistemi", size=16, color="#CCFBF1"),
+        ft.Text("Hastane Randevu ve Yönlendirme Sistemi", size=16, color=MARKA_SOLUK),
         ft.Container(height=20),
         *[ozellik(*o) for o in OZELLIKLER],
         ft.Container(expand=True),
@@ -47,7 +56,7 @@ def _tanitim_paneli() -> ft.Control:
     return ft.Container(
         ft.Stack([daire(320, right=-120, top=-100), daire(220, left=-80, bottom=-60), icerik], expand=True),
         expand=5, clip_behavior=ft.ClipBehavior.HARD_EDGE,
-        gradient=ft.LinearGradient([ANA_KOYU, ANA_RENK, ANA_ACIK], begin=ft.Alignment.TOP_LEFT,
+        gradient=ft.LinearGradient([MARKA_KOYU, MARKA, MARKA_ACIK], begin=ft.Alignment.TOP_LEFT,
                                    end=ft.Alignment.BOTTOM_RIGHT, stops=[0.0, 0.6, 1.0]))
 
 
@@ -72,9 +81,9 @@ def _ekran(app: Uygulama, form: ft.Control) -> ft.Control:
     serit = ft.Container(
         ft.Row([Uygulama.logo(acik_zemin=False, boyut=36),
                 ft.Column([ft.Text("HRYS", size=17, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
-                           ft.Text("Randevu ve Yönlendirme", size=12, color="#CCFBF1")], spacing=0)], spacing=12),
+                           ft.Text("Randevu ve Yönlendirme", size=12, color=MARKA_SOLUK)], spacing=0)], spacing=12),
         padding=ft.Padding.symmetric(horizontal=20, vertical=18),
-        gradient=ft.LinearGradient([ANA_KOYU, ANA_RENK], begin=ft.Alignment.TOP_LEFT, end=ft.Alignment.BOTTOM_RIGHT))
+        gradient=ft.LinearGradient([MARKA_KOYU, MARKA], begin=ft.Alignment.TOP_LEFT, end=ft.Alignment.BOTTOM_RIGHT))
     return ft.Column([serit, ft.Container(form, padding=20)], spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
 
 
@@ -84,16 +93,20 @@ class GirisGorunumu(Gorunum):
 
     def olustur(self) -> ft.Control:
         eposta = ft.TextField(label="E-posta", keyboard_type=ft.KeyboardType.EMAIL, autofocus=True,
-                              prefix_icon=ft.Icons.EMAIL_OUTLINED)
+                              prefix_icon=ft.Icons.EMAIL_OUTLINED, value=self.parametreler.get("eposta", ""))
         parola = ft.TextField(label="Şifre", password=True, can_reveal_password=True,
                               prefix_icon=ft.Icons.LOCK_OUTLINE)
         hata = ft.Text("", color=ft.Colors.RED_700, visible=False)
 
         def giris(_=None):
             hata.visible = False
-            from app.core.hatalar import KimlikDogrulamaHatasi
             try:
                 token, kullanici = self.app.k.auth.giris(eposta.value or "", parola.value or "")
+            except EpostaDogrulanmamisHatasi as e:
+                # Şifre doğru ama adres doğrulanmamış: doğrulama ekranına geçilir, yeni kod gönderilir
+                self.app.mesaj(e.mesaj, hata=True)
+                eposta_dogrulamaya_git(self.app, e.eposta)
+                return
             except KimlikDogrulamaHatasi as e:
                 hata.value, hata.visible = e.mesaj, True
                 parola.value = ""
@@ -166,8 +179,8 @@ class KayitGorunumu(Gorunum):
                 dogum_tarihi=secilen["dogum"].isoformat() if secilen["dogum"] else "",
                 sehir_id=int(il.value) if il.value else None)
             if hasta:
-                self.app.mesaj("Kayıt başarılı. Şimdi giriş yapabilirsiniz.")
-                self.app.git("/giris")
+                self.app.mesaj("Kayıt oluşturuldu. Son adım: e-posta adresinizi doğrulayın.")
+                eposta_dogrulamaya_git(self.app, hasta.eposta)
 
         return _ekran(self.app, ft.Column([
             _form_basligi("Hasta Kaydı", "Birkaç bilgiyle hesabınızı oluşturun.", lambda e: self.app.git("/giris")),
@@ -267,4 +280,67 @@ class SifremiUnuttumGorunumu(Gorunum):
             ft.Text("Adresinize (SMS kanalı açıksa telefonunuza) 6 haneli bir doğrulama kodu gönderilir.",
                     size=13, color=SOLUK_METIN),
             eposta, adres_satiri, gonder_dugmesi, durum, ikinci_adim, hata,
+        ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH))
+
+
+class EpostaDogrulaGorunumu(Gorunum):
+    """Kayıttan sonra (ya da doğrulanmamış hesapla girişte) e-postaya gelen 6 haneli kod girilir."""
+
+    baslik = "E-posta Doğrulama"
+    roller = None
+
+    def olustur(self) -> ft.Control:
+        eposta = self.parametreler.get("eposta", "")
+        servis = self.app.k.eposta_dogrulama
+        kod = ft.TextField(label="6 haneli kod", max_length=6, keyboard_type=ft.KeyboardType.NUMBER, autofocus=True,
+                           input_filter=ft.NumbersOnlyInputFilter(), prefix_icon=ft.Icons.PIN_OUTLINED)
+        durum = ft.Column(spacing=8)
+        hata = ft.Text("", color=ft.Colors.RED_700, visible=False)
+
+        def durumu_goster(mesaj: str | None, demo_kodu: str | None):
+            durum.controls = [bilgi_kutusu(mesaj, "basari")] if mesaj else []
+            if demo_kodu:
+                durum.controls.append(bilgi_kutusu(
+                    f"Demo modu: bildirimler gerçekten gönderilmiyor (kanal: konsol). Kodunuz: {demo_kodu}", "uyari"))
+
+        def dogrula(_=None):
+            hata.visible = False
+            try:
+                servis.dogrula(eposta, kod.value or "")
+            except UygulamaHatasi as e:
+                hata.value, hata.visible = e.mesaj, True
+                self.app.page.update()
+                return
+            self.app.mesaj("E-posta adresiniz doğrulandı. Şimdi giriş yapabilirsiniz.")
+            self.app.git("/giris", eposta=eposta)
+
+        def yeniden_gonder(_=None):
+            hata.visible = False
+            try:
+                sonuc = servis.kod_gonder(eposta)
+            except UygulamaHatasi as e:
+                hata.value, hata.visible = e.mesaj, True
+            else:
+                durumu_goster(sonuc.mesaj, sonuc.demo_kodu)
+            self.app.page.update()
+
+        kod.on_submit = dogrula
+        durumu_goster(self.parametreler.get("mesaj"), self.parametreler.get("demo_kodu"))
+        return _ekran(self.app, ft.Column([
+            _form_basligi("E-postanızı doğrulayın", "Hesabınızı kullanmaya başlamadan önce son adım.",
+                          lambda e: self.app.git("/giris")),
+            ft.Container(height=4),
+            ft.Row([ft.Icon(ft.Icons.MARK_EMAIL_UNREAD_OUTLINED, color=SOLUK_METIN, size=18),
+                    ft.Text(eposta, color=METIN, weight=ft.FontWeight.W_600, expand=True, selectable=True)],
+                   spacing=8),
+            durum, kod, hata,
+            ft.FilledButton("Doğrula", icon=ft.Icons.VERIFIED_OUTLINED, on_click=dogrula, height=48),
+            ft.Row([ft.TextButton("Kodu yeniden gönder", icon=ft.Icons.REFRESH, on_click=yeniden_gonder)],
+                   alignment=ft.MainAxisAlignment.CENTER),
+            ft.Divider(height=20),
+            ft.Text("Adresi yanlış mı yazdınız? Doğrulanmamış hesap kullanılamaz; 24 saat sonra aynı adresle "
+                    "yeniden kayıt olunabilir. Hemen doğru adresle yeni kayıt da oluşturabilirsiniz.",
+                    size=12, color=SOLUK_METIN),
+            ft.Row([ft.TextButton("Doğru adresle yeniden kayıt ol", on_click=lambda e: self.app.git("/kayit"))],
+                   alignment=ft.MainAxisAlignment.CENTER),
         ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH))

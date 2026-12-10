@@ -7,8 +7,9 @@ import flet as ft
 
 from app.data.migrator import Migrator
 from app.models import Hasta, Personel, Yonetici
-from app.ui.bilesenler import (ANA_ACIK, ANA_KOYU, ANA_RENK, ANA_SOLUK, KENARLIK, METIN, SOLUK_METIN, YUZEY, baslik,
-                                bos_durum, kart, rozet, sayi_karti, simge_dairesi)
+from app.ui.bilesenler import (ANA_ACIK, ANA_KOYU, ANA_RENK, ANA_SOLUK, KENARLIK, MARKA, MARKA_ACIK, MARKA_KOYU,
+                                MARKA_SOLUK, METIN, SOLUK_METIN, YUZEY, baslik, bos_durum, kart, rozet, sayi_karti,
+                                simge_dairesi)
 from app.ui.gorunumler.ortak import secenekler, tarih_metni
 from app.ui.gorunumler.randevu import iptal_dugmesi
 from app.ui.uygulama import Gorunum, bas_harfler
@@ -35,14 +36,14 @@ class AnaSayfaGorunumu(Gorunum):
         """Renk geçişli karşılama alanı (tüm roller). Row + expand: alan sayfa genişliğini kaplar."""
         return ft.Row([ft.Container(ft.Row([
             ft.Column([
-                ft.Text(tarih_metni(date.today()).upper(), size=12, weight=ft.FontWeight.W_600, color="#CCFBF1"),
+                ft.Text(tarih_metni(date.today()).upper(), size=12, weight=ft.FontWeight.W_600, color=MARKA_SOLUK),
                 ft.Text(f"Merhaba, {a.ad}", size=28, weight=ft.FontWeight.BOLD, color=ft.Colors.WHITE),
                 ft.Text(alt, size=15, color=ft.Colors.with_opacity(0.9, ft.Colors.WHITE)),
             ], spacing=4, expand=True),
             ft.Icon(ft.Icons.LOCAL_HOSPITAL, size=84, color=ft.Colors.with_opacity(0.16, ft.Colors.WHITE)),
         ]), padding=ft.Padding.symmetric(horizontal=28, vertical=26), border_radius=20,
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
-            gradient=ft.LinearGradient([ANA_KOYU, ANA_RENK, ANA_ACIK], begin=ft.Alignment.TOP_LEFT,
+            gradient=ft.LinearGradient([MARKA_KOYU, MARKA, MARKA_ACIK], begin=ft.Alignment.TOP_LEFT,
                                        end=ft.Alignment.BOTTOM_RIGHT, stops=[0.0, 0.65, 1.0]), expand=True)])
 
     def _hizli(self, metin, alt, ikon, rota) -> ft.Control:
@@ -68,7 +69,7 @@ class AnaSayfaGorunumu(Gorunum):
             ft.Icon(ft.Icons.ARROW_FORWARD, color=yazi),
         ], spacing=16), padding=22, border_radius=18, ink=True, on_click=lambda e: self.app.git(rota),
             bgcolor=None if birincil else YUZEY, border=None if birincil else ft.Border.all(1, KENARLIK),
-            gradient=ft.LinearGradient([ANA_RENK, ANA_ACIK], begin=ft.Alignment.CENTER_LEFT,
+            gradient=ft.LinearGradient([MARKA, MARKA_ACIK], begin=ft.Alignment.CENTER_LEFT,
                                        end=ft.Alignment.CENTER_RIGHT) if birincil else None,
             shadow=ft.BoxShadow(blur_radius=18, color=ft.Colors.with_opacity(0.25, ANA_RENK),
                                 offset=ft.Offset(0, 6)) if birincil else None)
@@ -79,7 +80,7 @@ class AnaSayfaGorunumu(Gorunum):
     def _takvim_yapragi(self, r) -> ft.Control:
         return ft.Container(ft.Column([
             ft.Container(ft.Text(AY_KISA[r.baslangic.month - 1], size=12, weight=ft.FontWeight.BOLD,
-                                 color=ft.Colors.WHITE), bgcolor=ANA_RENK, alignment=ft.Alignment.CENTER,
+                                 color=ft.Colors.WHITE), bgcolor=MARKA, alignment=ft.Alignment.CENTER,
                          padding=ft.Padding.symmetric(vertical=4)),
             ft.Container(ft.Text(str(r.baslangic.day), size=28, weight=ft.FontWeight.BOLD, color=ANA_KOYU),
                          alignment=ft.Alignment.CENTER, expand=True),
@@ -95,6 +96,18 @@ class AnaSayfaGorunumu(Gorunum):
             yaklasan = sorted([r for r in randevular if r.durum.aktif_mi and r.baslangic >= simdi],
                               key=lambda r: r.baslangic)
             ogeler.append(self._karsilama(a, "Bugün size nasıl yardımcı olabiliriz?"))
+            acilan = [b for b in self.app.k.bekleme.listem(a) if b.durum.value == "bildirildi"]
+            if acilan:
+                b = acilan[0]
+                ogeler.append(kart(ft.Row([
+                    simge_dairesi(ft.Icons.NOTIFICATIONS_ACTIVE, ft.Colors.GREEN_700,
+                                  ft.Colors.with_opacity(0.14, ft.Colors.GREEN)),
+                    ft.Column([ft.Text("Bekleme listenizde yer açıldı", weight=ft.FontWeight.BOLD, color=METIN),
+                               ft.Text(f"{b.bolum_adi} · {tarih_metni(b.acilan_baslangic)} "
+                                       f"{b.acilan_baslangic:%H:%M}", size=13, color=SOLUK_METIN)],
+                              spacing=2, expand=True),
+                    ft.FilledButton("Görüntüle", on_click=lambda e: self.app.git("/randevularim")),
+                ], spacing=14), padding=16))
             ogeler.append(_bolum_basligi("Ne yapmak istersiniz?"))
             ogeler.append(ft.ResponsiveRow([
                 self._buyuk_secenek("Hangi bölüme gideceğimi bilmiyorum",
@@ -225,5 +238,64 @@ class ProfilGorunumu(Gorunum):
                 ft.Container(eski, width=420), ft.Container(yeni, width=420), ft.Container(tekrar, width=420),
                 ft.Row([ft.FilledButton("Şifreyi değiştir", icon=ft.Icons.KEY, on_click=degistir)])],
                 spacing=12)),
+            kart(ft.Row([
+                simge_dairesi(ft.Icons.DARK_MODE_OUTLINED, boyut=40),
+                ft.Column([_bolum_basligi("Görünüm"),
+                           ft.Text("Koyu tema gece kullanımında gözü daha az yorar. Tercih bu bilgisayarda saklanır.",
+                                   size=13, color=SOLUK_METIN)], spacing=2, expand=True),
+                ft.Switch(label="Koyu tema", value=self.app.koyu_tema, on_change=self.app.tema_degistir),
+            ], spacing=12, wrap=False)),
+            *([self._kvkk_karti(a)] if isinstance(a, Hasta) else []),
             ft.Row([ft.OutlinedButton("Çıkış yap", icon=ft.Icons.LOGOUT, on_click=self.app.cikis)]),
         ], spacing=18, scroll=ft.ScrollMode.AUTO, expand=True)
+
+    def _kvkk_karti(self, a: Hasta) -> ft.Control:
+        """KVKK m.11: verilerimi indir / hesabımı sil."""
+        def indir(_):
+            yol = self.app.guvenli(self.app.k.kvkk.dosyaya_yaz, a)
+            if yol:
+                self.app.mesaj(f"Verileriniz kaydedildi: {yol}")
+
+        def sil(_):
+            parola = ft.TextField(label="Şifreniz", password=True, can_reveal_password=True, autofocus=True)
+            onay = ft.Checkbox(label="Hesabımın kalıcı olarak silineceğini anlıyorum.")
+            dugme = ft.FilledButton("Hesabı sil", disabled=True, style=ft.ButtonStyle(bgcolor=ft.Colors.RED_700))
+
+            def isaretlendi(_):
+                dugme.disabled = not onay.value
+                dugme.update()
+
+            def kapat(_=None):
+                self.app.page.pop_dialog()
+
+            def uygula(_):
+                kapat()
+
+                def islem():
+                    self.app.k.kvkk.hesap_sil(a, parola.value or "")
+                    return True
+                if not self.app.guvenli(islem):
+                    return
+                self.app.token = None
+                self.app.git("/giris")
+                self.app.mesaj("Hesabınız silindi. Kişisel verileriniz anonimleştirildi.")
+
+            onay.on_change = isaretlendi
+            dugme.on_click = uygula
+            self.app.page.show_dialog(ft.AlertDialog(
+                modal=True, title=ft.Text("Hesabımı sil"),
+                content=ft.Column([
+                    ft.Text("Gelecek randevularınız iptal edilir, kişisel bilgileriniz silinir. Tıbbi kayıtlar "
+                            "yasal saklama süresi boyunca kimliğinizden ayrılmış olarak kalır. Bu işlem geri alınamaz."),
+                    parola, onay], tight=True, spacing=12, width=420),
+                actions=[ft.TextButton("Vazgeç", on_click=kapat), dugme]))
+
+        return kart(ft.Column([
+            ft.Row([simge_dairesi(ft.Icons.PRIVACY_TIP_OUTLINED, boyut=40), _bolum_basligi("Kişisel verilerim (KVKK)")],
+                   spacing=12),
+            ft.Text("Sistemdeki tüm verilerinizin bir kopyasını indirebilir ya da hesabınızı silebilirsiniz.",
+                    size=13, color=SOLUK_METIN),
+            ft.Row([ft.OutlinedButton("Verilerimi indir", icon=ft.Icons.DOWNLOAD, on_click=indir),
+                    ft.TextButton("Hesabımı sil", icon=ft.Icons.DELETE_FOREVER_OUTLINED, on_click=sil,
+                                  style=ft.ButtonStyle(color=ft.Colors.RED_700))], wrap=True, spacing=8),
+        ], spacing=12))
