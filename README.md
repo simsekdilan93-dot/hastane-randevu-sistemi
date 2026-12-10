@@ -16,7 +16,7 @@ Aynı kod tabanından **Windows masaüstü uygulaması (exe)** ve **Android uygu
 | Modül | Hafta | Öne çıkanlar |
 |---|---|---|
 | Kimlik doğrulama | 5 | PBKDF2 (600 000 tur), sunucu tarafı oturum, 5 hatalı denemede kilit, **şifremi unuttum** (6 haneli süreli kod), rol tabanlı erişim (hasta / doktor / yönetici) |
-| Randevu | 6 | **81 il**, 33 poliklinik; il → bölüm → gün → saat adımları, **üç katmanlı çakışma önleme**, durum makinesi, hastanın neden seçerek iptal etmesi |
+| Randevu | 6 | **81 il**, 33 poliklinik; il → bölüm → **doktor seçimi** → gün → saat adımları, **üç katmanlı çakışma önleme**, durum makinesi, hastanın neden seçerek iptal etmesi |
 | Belirti → bölüm | 7 | Türkçe metin eşleştirme, ağırlıklı kurallar, güven yüzdesi, **acil uyarısı (112)** |
 | Bildirim | 9 | Onay ve hatırlatma (24 saat / 2 saat önce), SMS / e-posta API, yeniden deneme (üstel geri çekilme) |
 | Yapay zekâ | 10 | Claude API, JSON şemalı çıktı, çıktı doğrulama, kural tabanlıya geri dönüş |
@@ -67,7 +67,7 @@ Belirti ekranındaki **"Yapay zekâ ile değerlendir"** anahtarı bundan sonra e
 ## Testler
 
 ```bash
-python -m pytest        # 208 test, ~10 sn
+python -m pytest        # 210 test, ~10 sn
 ```
 
 Ayrıntılar: [docs/TEST_RAPORU.md](docs/TEST_RAPORU.md). Arayüz duman testi ve ekran görüntüleri:

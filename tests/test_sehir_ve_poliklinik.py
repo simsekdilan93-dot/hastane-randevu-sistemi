@@ -85,7 +85,7 @@ def test_bolum_doktorlari_ile_gore_suzulur(tam):
     kont, _ = tam
     kbb = next(b for b in kont.randevu.bolumler() if b.kod == "KBB")
     izmir = kont.randevu.bolum_doktorlari(kbb.id, IZMIR)
-    assert len(izmir) == 1 and izmir[0].hastane_adi == "İzmir Devlet Hastanesi"
+    assert len(izmir) >= 1 and {d.hastane_adi for d in izmir} == {"İzmir Devlet Hastanesi"}
     assert len(kont.randevu.bolum_doktorlari(kbb.id)) > 81          # il verilmezse tüm ülke
 
 
@@ -171,8 +171,10 @@ def test_hastanin_sectigi_iptal_nedeni_kaydedilir(tam):
     hasta = _kullanici(kont, "hasta@ornek.test")
     kbb = next(b for b in kont.randevu.bolumler() if b.kod == "KBB")
     ilk = kont.randevu.ilk_musait_slot(kbb.id, sehir_id=IZMIR)
-    # Ertesi günün bir saati: son 2 saat içindeki randevuyu hasta iptal edemez (K7)
-    slot = kont.randevu.musait_slotlar(ilk.personel_id, ilk.baslangic.date() + timedelta(days=1))[0]
+    # Ertesi gün ya da sonrasının bir saati: son 2 saat içindeki randevuyu hasta iptal edemez (K7).
+    # Doktorlar her gün çalışmadığı için doktorun bir sonraki çalışma günü aranır.
+    slot = next(s for i in range(1, 8)
+                for s in kont.randevu.musait_slotlar(ilk.personel_id, ilk.baslangic.date() + timedelta(days=i)))
     r = kont.randevu.randevu_al(hasta, personel_id=slot.personel_id, baslangic=slot.baslangic)
     assert r.hastane_adi == "İzmir Devlet Hastanesi"
     iptal = kont.randevu.iptal_et(hasta, r.id, "Başka bir gün randevu alacağım")
@@ -186,3 +188,19 @@ def test_istatistik_varsayilan_ili_en_yogun_il(tam):
     assert kont.istatistik.en_yogun_sehir(yon, date(2020, 1, 1), date(2020, 1, 2)) is None   # randevu yoksa
     with pytest.raises(YetkisizErisimHatasi):
         kont.istatistik.en_yogun_sehir(_kullanici(kont, "hasta@ornek.test"), date(2026, 11, 8), date(2026, 12, 7))
+
+
+# --- Doktor seçimi ----------------------------------------------------------------
+def test_her_ilde_her_poliklinikte_secilebilir_doktorlar_var(tam):
+    """Hasta doktor seçebilsin diye her il x bölümde en az BOLUM_DOKTOR_SAYISI doktor; adları ayrı, planları farklı."""
+    from app.data.seed import BOLUM_DOKTOR_SAYISI
+    kont, _ = tam
+    with kont.db.islem(yazma=False) as bag:
+        az = bag.execute("SELECT COUNT(*) FROM (SELECT hastane_id, bolum_id FROM personel GROUP BY 1, 2"
+                         " HAVING COUNT(*) < ?)", (BOLUM_DOKTOR_SAYISI,)).fetchone()[0]
+    assert az == 0
+    kbb = next(b for b in kont.randevu.bolumler() if b.kod == "KBB")
+    van = kont.randevu.bolum_doktorlari(kbb.id, VAN)
+    assert len({d.tam_ad for d in van}) == len(van) >= BOLUM_DOKTOR_SAYISI
+    planlar = {tuple((p.haftanin_gunu, p.baslangic) for p in kont.randevu.calisma_plani(d.personel_id)) for d in van}
+    assert len(planlar) == len(van)                                  # her doktorun takvimi farklı

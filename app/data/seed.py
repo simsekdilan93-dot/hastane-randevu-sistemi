@@ -176,6 +176,14 @@ BELIRTILER = [
 # Sürüm 1.1: her ilde bir (sentetik) hastane. Adlar şablondan üretilir, gerçek kurum verisi değildir.
 HASTANE_SABLONU = "{il} Devlet Hastanesi"
 VARSAYILAN_SEHIR = 6   # Ankara: ilk sürümün doktorları, örnek randevular ve demo hasta burada
+# Hasta doktor seçebilsin diye her il ve poliklinikte en az bu kadar doktor olur.
+BOLUM_DOKTOR_SAYISI = 3
+# Doktorların çalışma günü/saatleri farklı: (günler 0=Pzt, başlangıç, bitiş). Doktor seçimi takvimi değiştirir.
+DOKTOR_PLANLARI = [
+    ((0, 1, 2, 3, 4), "09:00", "16:00"),
+    ((0, 2, 4), "08:30", "12:30"),
+    ((1, 3), "13:00", "17:00"),
+]
 
 ADLAR = ["Deniz", "Ece", "Mert", "Zeynep", "Can", "Elif", "Kaan", "Derya", "Emre", "Selin", "Burak", "İrem",
          "Onur", "Gizem", "Tolga", "Nehir", "Umut", "Damla", "Barış", "Ceren", "Arda", "Yağmur", "Kerem", "Aslı"]
@@ -366,23 +374,35 @@ def tamamla(db: Veritabani, ayarlar: Ayarlar, tohum: int = 7) -> dict[str, int]:
         bag.execute("UPDATE hasta SET sehir_id = ? WHERE sehir_id IS NULL AND kullanici_id IN"
                     " (SELECT id FROM kullanici WHERE eposta LIKE '%@ornek.test')", (VARSAYILAN_SEHIR,))
 
-        dolu = {(s[0], s[1]) for s in bag.execute("SELECT hastane_id, bolum_id FROM personel")}
-        eksik = [(sid, h, kod, b) for sid, h in sorted(hastaneler.items()) for kod, b in bolumler.items()
-                 if (h.id, b.id) not in dolu]
+        mevcut_sayi: dict[tuple[int, int], int] = {}
+        mevcut_adlar: dict[tuple[int, int], set[str]] = {}
+        for hid, bid, ad, soyad in bag.execute(
+                "SELECT p.hastane_id, p.bolum_id, k.ad, k.soyad FROM personel p JOIN kullanici k ON k.id = p.kullanici_id"):
+            mevcut_sayi[(hid, bid)] = mevcut_sayi.get((hid, bid), 0) + 1
+            mevcut_adlar.setdefault((hid, bid), set()).add(f"{ad} {soyad}")
+        eksik = [(sid, h, kod, b, sira) for sid, h in sorted(hastaneler.items()) for kod, b in bolumler.items()
+                 for sira in range(mevcut_sayi.get((h.id, b.id), 0), BOLUM_DOKTOR_SAYISI)]
         if eksik:
             # Binlerce sentetik doktor için PBKDF2 tek tek hesaplansa ilk açılış dakikalar sürerdi.
             # Bu hesaplar giriş için değil, randevu takvimi içindir; parolaları README'deki örnek parola
             # ile aynıdır. Ortak hash, girişte AuthServisi tarafından hesaba özel tuzla yenilenir.
             ortak_hash = parola_hashle("Doktor123!", min(ayarlar.parola_iterasyon, SENTETIK_PAROLA_ITERASYON))
             krepo, plan_repo = KullaniciRepository(bag), CalismaPlaniRepository(bag)
-            for sid, h, kod, b in eksik:
+            for sid, h, kod, b, sira in eksik:
+                adlar = mevcut_adlar.setdefault((h.id, b.id), set())
+                ad, soyad = rnd.choice(ADLAR), rnd.choice(SOYADLAR)
+                while f"{ad} {soyad}" in adlar:       # aynı poliklinikte iki aynı isimli doktor olmasın
+                    ad, soyad = rnd.choice(ADLAR), rnd.choice(SOYADLAR)
+                adlar.add(f"{ad} {soyad}")
+                ek = "" if sira == 0 else f".{sira + 1}"   # ilk doktorun adresi eski sürümle aynı kalır
                 p = krepo.personel_ekle(
-                    Personel(eposta=f"dr{sid:02d}.{kod.lower()}@ornek.test", ad=rnd.choice(ADLAR),
-                             soyad=rnd.choice(SOYADLAR), bolum_id=b.id, unvan=rnd.choice(UNVANLAR), hastane_id=h.id),
+                    Personel(eposta=f"dr{sid:02d}.{kod.lower()}{ek}@ornek.test", ad=ad, soyad=soyad,
+                             bolum_id=b.id, unvan=rnd.choice(UNVANLAR), hastane_id=h.id),
                     ortak_hash)
-                for gun in range(5):
+                gunler, bas, bit = DOKTOR_PLANLARI[sira % len(DOKTOR_PLANLARI)]
+                for gun in gunler:
                     plan_repo.ekle(CalismaPlani(personel_id=p.personel_id, haftanin_gunu=gun,
-                                                baslangic="09:00", bitis="16:00", slot_dakika=20))
+                                                baslangic=bas, bitis=bit, slot_dakika=20))
                 sayac["doktor"] += 1
     return sayac
 

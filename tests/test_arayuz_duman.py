@@ -142,3 +142,26 @@ def test_sifremi_unuttum_kod_gonderilince_adres_kilitlenir(kont):
     _bul(app, ft.TextButton, content="Adresi değiştir").on_click(None)
     assert not eposta.read_only
     assert _bul(app, ft.FilledButton, content="Kod gönder")
+
+
+def test_randevu_al_doktor_secimi(kont):
+    """Doktor adımında 'Fark etmez' + ildeki doktorlar kart olarak listelenir; bir doktor seçilince
+    yalnızca onun saatleri gösterilir."""
+    app, hatalar = _uygulama(kont)
+    _giris(app, "hasta")
+    kbb = next(b for b in kont.randevu.bolumler() if b.kod == "KBB")
+    hasta = app.aktor()
+    doktorlar = kont.randevu.bolum_doktorlari(kbb.id, hasta.sehir_id)
+    assert len(doktorlar) >= 3
+    app.git("/randevu-al", bolum_id=kbb.id)
+    metinler = [c.value for c in _tum_denetimler(app.page.controls[-1]) if isinstance(c, ft.Text)]
+    assert "Doktor seçin" in metinler and "Fark etmez" in metinler
+    assert all(d.tam_ad in metinler for d in doktorlar)
+
+    secilen = doktorlar[-1]
+    kart = next(c for c in _tum_denetimler(app.page.controls[-1])
+                if isinstance(c, ft.Container) and c.on_click and str(c.tooltip or "").startswith(secilen.tam_ad))
+    kart.on_click(None)
+    saatler = [c for c in _tum_denetimler(app.page.controls[-1]) if isinstance(c, ft.OutlinedButton)
+               and str(c.content or "")[:2].isdigit()]
+    assert saatler and all(c.tooltip == secilen.tam_ad for c in saatler) and hatalar == []

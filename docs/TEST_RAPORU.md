@@ -1,6 +1,6 @@
 # Test Raporu (Hafta 13)
 
-**Araç:** pytest · **Komut:** `python -m pytest` · **Sonuç:** **208 test, 208 geçti, 0 kaldı** (~5–10 sn)
+**Araç:** pytest · **Komut:** `python -m pytest` · **Sonuç:** **210 test, 210 geçti, 0 kaldı** (~5–10 sn)
 
 ## Test dağılımı
 

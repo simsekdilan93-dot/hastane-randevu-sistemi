@@ -128,7 +128,9 @@ with db.islem() as bag:          # BEGIN IMMEDIATE
 **Var olan veritabanının güncellenmesi (`tamamla`).** Sürüm 1.1'de bölüm sayısı 11'den 33'e çıktı ve her ile bir hastane eklendi. Kullanıcının kendi kayıtları silinmesin diye veritabanı sıfırlanmaz; açılışta `tamamla()` yalnızca eksikleri ekler ve tekrar çalıştırılabilir (idempotent):
 - eksik bölüm ve belirtileri (kurallarıyla),
 - 81 ilin her birine bir hastane (`{İl} Devlet Hastanesi`; ad şablondan üretilir, gerçek kurum verisi değildir),
-- her hastane × bölüm için bir doktor ve hafta içi çalışma planı (yaklaşık 2.640 sentetik doktor, ~0,1 sn).
+- her hastane × bölüm için en az 3 doktor (`BOLUM_DOKTOR_SAYISI`; hasta Randevu Al'da doktor seçebilsin diye) ve
+  farklı çalışma planları: hafta içi 09:00–16:00, Pzt/Çar/Cum 08:30–12:30, Sal/Per 13:00–17:00
+  (yaklaşık 8.000 sentetik doktor, ~0,1 sn). Eski veritabanında eksik doktorlar tamamlanır.
 
 Binlerce sentetik doktor için PBKDF2 tek tek hesaplansa ilk açılış dakikalar sürerdi; bu hesaplar tek bir ortak hash ile oluşturulur. Parolaları zaten README'deki örnek paroladır; girişte hash hesaba özel tuzla güncel tura yükseltilir.
 

@@ -71,6 +71,11 @@ class RandevuServisi:
         with self.db.islem(yazma=False) as bag:
             return KullaniciRepository(bag).bolum_personeli(bolum_id, sehir_id)
 
+    def calisma_plani(self, personel_id: int) -> list[CalismaPlani]:
+        """Doktorun haftalık çalışma günleri ve saatleri (doktor seçiminde gösterilir)."""
+        with self.db.islem(yazma=False) as bag:
+            return CalismaPlaniRepository(bag).personel_plani(personel_id)
+
     # ------------------------------------------------------------ takvim
     def _gun_slotlari(self, bag, personel_id: int, gun: date) -> list[Slot]:
         plan = CalismaPlaniRepository(bag).personel_gunu(personel_id, gun.weekday())

@@ -6,13 +6,14 @@ from datetime import date, datetime, timedelta
 import flet as ft
 
 from app.models import Randevu, Rol
-from app.ui.bilesenler import adim, baslik, bilgi_kutusu, bos_durum, kart, rozet
+from app.ui.bilesenler import (ANA_KOYU, ANA_RENK, ANA_SOLUK, KENARLIK, METIN, SOLUK_METIN, YUZEY, adim, baslik,
+                                bilgi_kutusu, bos_durum, kart, rozet)
 from app.ui.gorunumler.ortak import GUN_KISA, secenekler, tarih_metni
-from app.ui.uygulama import Gorunum
+from app.ui.uygulama import Gorunum, bas_harfler
 
 
 class RandevuAlGorunumu(Gorunum):
-    """Adım adım: 1) il ve bölüm  2) gün (yalnızca boş saati olanlar)  3) saat."""
+    """Adım adım: 1) il ve bölüm  2) doktor (ya da "fark etmez")  3) gün (yalnızca boş saati olanlar)  4) saat."""
     baslik = "Randevu Al"
     roller = (Rol.HASTA,)
     GUN_SAYISI = 14
@@ -21,39 +22,108 @@ class RandevuAlGorunumu(Gorunum):
         rs = self.app.k.randevu
         bolumler = rs.bolumler()
         durum = {"sehir_id": self.aktor.sehir_id, "bolum_id": self.parametreler.get("bolum_id"),
-                 "doktor_id": None, "gun": None}
+                 "doktor_id": self.parametreler.get("doktor_id"), "gun": None}
         kayit_id = self.parametreler.get("belirti_kaydi_id")
-        takvim: dict[date, list] = {}   # gün -> [(doktor, [boş slotlar])]
+        doktorlar: list = []                       # seçili il + bölümdeki doktorlar
+        bos_slotlar: dict[int, dict[date, list]] = {}   # doktor -> gün -> boş slotlar (14 gün)
+        takvim: dict[date, list] = {}              # gün -> [(doktor, [boş slotlar])] (doktor seçimine göre)
 
-        doktor_dd = ft.Dropdown(label="Doktor (isteğe bağlı)", options=[], value="", width=320)
+        doktor_bolumu = ft.Column(spacing=10)
         gun_bolumu = ft.Column(spacing=10)
         saat_bolumu = ft.Column(spacing=10)
 
-        def takvimi_hesapla():
-            takvim.clear()
+        def doktorlari_yukle():
+            """İl ya da bölüm değişince: doktorları ve 14 günlük boş saatlerini bir kez hesaplar."""
+            doktorlar.clear()
+            bos_slotlar.clear()
             if not (durum["bolum_id"] and durum["sehir_id"]):
                 return
-            doktorlar = [d for d in rs.bolum_doktorlari(durum["bolum_id"], durum["sehir_id"])
-                         if not durum["doktor_id"] or d.personel_id == durum["doktor_id"]]
-            for i in range(self.GUN_SAYISI):
-                g = date.today() + timedelta(days=i)
-                satir = []
-                for d in doktorlar:
+            doktorlar.extend(rs.bolum_doktorlari(durum["bolum_id"], durum["sehir_id"]))
+            for d in doktorlar:
+                gunler = {}
+                for i in range(self.GUN_SAYISI):
+                    g = date.today() + timedelta(days=i)
                     bos = [s for s in rs.musait_slotlar(d.personel_id, g) if not s.dolu]
                     if bos:
-                        satir.append((d, bos))
+                        gunler[g] = bos
+                bos_slotlar[d.personel_id] = gunler
+            if durum["doktor_id"] not in bos_slotlar:
+                durum["doktor_id"] = None
+
+        def takvimi_hesapla():
+            takvim.clear()
+            secilen = [d for d in doktorlar if not durum["doktor_id"] or d.personel_id == durum["doktor_id"]]
+            for i in range(self.GUN_SAYISI):
+                g = date.today() + timedelta(days=i)
+                satir = [(d, bos_slotlar[d.personel_id][g]) for d in secilen if g in bos_slotlar[d.personel_id]]
                 if satir:
                     takvim[g] = satir
             if durum["gun"] not in takvim:
                 durum["gun"] = next(iter(takvim), None)
 
-        def gunleri_ciz():
-            gun_bolumu.controls.clear()
+        def ilk_bos(personel_id: int | None):
+            adaylar = [s[0].baslangic for pid, gunler in bos_slotlar.items()
+                       if personel_id in (None, pid) for s in gunler.values()]
+            return min(adaylar, default=None)
+
+        def doktor_karti(d, secili: bool) -> ft.Control:
+            """d=None: 'Fark etmez' seçeneği."""
+            ilk = ilk_bos(d.personel_id if d else None)
+            ilk_metin = (f"İlk boş: {ilk:%d.%m} {GUN_KISA[ilk.weekday()]} {ilk:%H:%M}" if ilk
+                         else "14 gün içinde boş saat yok")
+            if d is None:
+                simge = ft.Container(ft.Icon(ft.Icons.BOLT, color=ANA_RENK), width=44, height=44, border_radius=22,
+                                     bgcolor=ANA_SOLUK, alignment=ft.Alignment.CENTER)
+                ad, alt = "Fark etmez", f"En erken boş saati gösterir · {len(doktorlar)} doktor"
+            else:
+                simge = ft.CircleAvatar(content=ft.Text(bas_harfler(d.tam_ad), weight=ft.FontWeight.BOLD,
+                                                        color=ANA_KOYU), bgcolor=ANA_SOLUK, radius=22)
+                ad, alt = d.tam_ad, calisma_ozeti(d.personel_id)
+            kutu = ft.Container(ft.Row([
+                simge,
+                ft.Column([ft.Text(ad, weight=ft.FontWeight.W_600, color=METIN, max_lines=1,
+                                   overflow=ft.TextOverflow.ELLIPSIS),
+                           ft.Text(alt, size=12, color=SOLUK_METIN),
+                           ft.Text(ilk_metin, size=12, weight=ft.FontWeight.W_500,
+                                   color=ANA_RENK if ilk else ft.Colors.RED_700)], spacing=1, expand=True),
+                ft.Icon(ft.Icons.CHECK_CIRCLE if secili else ft.Icons.RADIO_BUTTON_UNCHECKED,
+                        color=ANA_RENK if secili else KENARLIK),
+            ], spacing=12), padding=14, border_radius=14, ink=True,
+                bgcolor="#F0FDFA" if secili else YUZEY,
+                border=ft.Border.all(2 if secili else 1, ANA_RENK if secili else KENARLIK),
+                on_click=lambda e, pid=(d.personel_id if d else None): doktor_sec(pid),
+                tooltip=f"{ad} · {ilk_metin}")
+            return ft.Container(kutu, col={"xs": 12, "md": 6, "xl": 4})
+
+        def calisma_ozeti(personel_id: int) -> str:
+            """'Pzt, Çar, Cum · 08:30–12:30' gibi kısa çalışma bilgisi."""
+            plan = sorted(rs.calisma_plani(personel_id), key=lambda x: x.haftanin_gunu)
+            if not plan:
+                return "Çalışma planı yok"
+            gunler = "Hafta içi her gün" if len(plan) == 5 else ", ".join(GUN_KISA[x.haftanin_gunu] for x in plan)
+            return f"{gunler} · {plan[0].baslangic}–{plan[0].bitis}"
+
+        def doktorlari_ciz():
+            doktor_bolumu.controls.clear()
             if not (durum["bolum_id"] and durum["sehir_id"]):
                 return
-            gun_bolumu.controls.append(adim(2, "Gün seçin", "Yalnızca boş saati olan günler gösterilir."))
+            hastane = next((d.hastane_adi for d in doktorlar if d.hastane_adi), None)
+            aciklama = "Belirli bir doktor istemiyorsanız \"Fark etmez\" seçili kalsın."
+            doktor_bolumu.controls.append(adim(2, "Doktor seçin", f"{hastane} · {aciklama}" if hastane else aciklama))
+            if not doktorlar:
+                doktor_bolumu.controls.append(bos_durum("Bu ilde bu bölümde doktor yok.", ft.Icons.PERSON_OFF))
+                return
+            kartlar = [doktor_karti(None, durum["doktor_id"] is None)]
+            kartlar += [doktor_karti(d, d.personel_id == durum["doktor_id"]) for d in doktorlar]
+            doktor_bolumu.controls.append(ft.ResponsiveRow(kartlar, spacing=10, run_spacing=10))
+
+        def gunleri_ciz():
+            gun_bolumu.controls.clear()
+            if not doktorlar:
+                return
+            gun_bolumu.controls.append(adim(3, "Gün seçin", "Yalnızca boş saati olan günler gösterilir."))
             if not takvim:
-                gun_bolumu.controls.append(bos_durum("Önümüzdeki iki hafta bu bölümde boş saat yok.",
+                gun_bolumu.controls.append(bos_durum("Önümüzdeki iki hafta bu seçimde boş saat yok.",
                                                      ft.Icons.EVENT_BUSY))
                 return
             kutular = []
@@ -76,22 +146,29 @@ class RandevuAlGorunumu(Gorunum):
             g = durum["gun"]
             if not g:
                 return
-            saat_bolumu.controls.append(adim(3, "Saat seçin", tarih_metni(g)))
-            # Aynı saatte birden çok doktor boşsa tek düğme gösterilir (ilk boş doktor atanır;
-            # belirli bir doktor isteyen yukarıdan seçer). Doktor adı onay penceresinde yazar.
+            secili_doktor = next((d for d in doktorlar if d.personel_id == durum["doktor_id"]), None)
+            alt = tarih_metni(g) + (f" · {secili_doktor.tam_ad}" if secili_doktor else "")
+            saat_bolumu.controls.append(adim(4, "Saat seçin", alt))
+            # "Fark etmez" seçiliyse aynı saatte boş olan ilk doktor atanır; doktor adı düğmenin
+            # ipucunda ve onay penceresinde yazar.
             saatler: dict = {}
             for d, slotlar in takvim[g]:
                 for s in slotlar:
                     saatler.setdefault(s.baslangic, (s, d))
             for ad, kosul in (("Sabah", lambda t: t.hour < 12), ("Öğleden sonra", lambda t: t.hour >= 12)):
-                dugmeler = [ft.OutlinedButton(t.strftime("%H:%M"), on_click=lambda e, s=s, d=d: sec(s, d))
+                dugmeler = [ft.OutlinedButton(t.strftime("%H:%M"), tooltip=d.tam_ad,
+                                              on_click=lambda e, s=s, d=d: sec(s, d))
                             for t, (s, d) in sorted(saatler.items()) if kosul(t)]
                 if dugmeler:
                     saat_bolumu.controls.append(ft.Text(ad, weight=ft.FontWeight.W_600))
                     saat_bolumu.controls.append(ft.Row(dugmeler, wrap=True, spacing=6, run_spacing=6))
 
-        def ciz():
+        def ciz(yeniden_yukle: bool = False):
+            if yeniden_yukle:
+                doktorlari_yukle()
+                durum["gun"] = None
             takvimi_hesapla()
+            doktorlari_ciz()
             gunleri_ciz()
             saatleri_ciz()
             self.app.page.update()
@@ -104,28 +181,20 @@ class RandevuAlGorunumu(Gorunum):
 
         def bolum_sec(e):
             durum["bolum_id"] = int(e.control.value) if e.control.value else None
-            doktorlari_yukle()
-            durum["gun"] = None
-            ciz()
+            durum["doktor_id"] = None
+            ciz(yeniden_yukle=True)
 
         def sehir_sec(e):
             durum["sehir_id"] = int(e.control.value) if e.control.value else None
             # Seçilen il bir sonraki randevu ve "en erken boş saat" için hatırlanır
             self.app.guvenli(self.app.k.auth.sehir_sec, self.aktor, durum["sehir_id"])
-            doktorlari_yukle()
-            durum["gun"] = None
-            ciz()
+            durum["doktor_id"] = None
+            ciz(yeniden_yukle=True)
 
-        def doktor_sec(e):
-            durum["doktor_id"] = int(e.control.value) if e.control.value else None
+        def doktor_sec(personel_id: int | None):
+            durum["doktor_id"] = personel_id
+            durum["gun"] = None          # seçilen doktorun ilk boş günü gösterilsin
             ciz()
-
-        def doktorlari_yukle():
-            doktorlar = (rs.bolum_doktorlari(durum["bolum_id"], durum["sehir_id"])
-                         if durum["bolum_id"] and durum["sehir_id"] else [])
-            doktor_dd.options = secenekler([(d.personel_id, d.tam_ad) for d in doktorlar], bos="Fark etmez")
-            doktor_dd.value, durum["doktor_id"] = "", None
-            doktor_dd.visible = len(doktorlar) > 1
 
         def sec(slot, doktor):
             def al():
@@ -148,13 +217,13 @@ class RandevuAlGorunumu(Gorunum):
                                value=str(durum["sehir_id"]) if durum["sehir_id"] else None, on_select=sehir_sec,
                                width=220, enable_filter=True, menu_height=400)
         bolum_dd.menu_height = 400
-        doktor_dd.on_select = doktor_sec
         doktorlari_yukle()
         takvimi_hesapla()
+        doktorlari_ciz()
         gunleri_ciz()
         saatleri_ciz()
 
-        ust = [baslik("Randevu Al", "Üç adımda randevunuzu alın.")]
+        ust = [baslik("Randevu Al", "Dört adımda randevunuzu alın: il ve bölüm, doktor, gün, saat.")]
         if kayit_id:
             ust.append(bilgi_kutusu("Şikâyetinize göre önerilen bölüm seçildi.", "basari"))
         return ft.Column([
@@ -162,7 +231,10 @@ class RandevuAlGorunumu(Gorunum):
             kart(ft.Column([
                 adim(1, "İl ve bölüm seçin", "Hangi bölüme gideceğinizi bilmiyorsanız önce \"Şikâyetimi Yaz\" "
                                              "sayfasını kullanın."),
-                ft.Row([sehir_dd, bolum_dd, doktor_dd], wrap=True, spacing=12, run_spacing=12),
+                ft.Row([sehir_dd, bolum_dd], wrap=True, spacing=12, run_spacing=12),
+                ft.Divider(height=8),
+                doktor_bolumu,
+                ft.Divider(height=8),
                 gun_bolumu,
                 saat_bolumu,
             ], spacing=16)),
