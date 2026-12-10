@@ -105,16 +105,19 @@ class BelirtiGorunumu(Gorunum):
         if s.uyari_notu:
             icerik.append(bilgi_kutusu(s.uyari_notu, "uyari"))
         if s.bolum_id:
-            ilk = self.app.k.randevu.ilk_musait_slot(s.bolum_id)
+            sehir_id = self.aktor.sehir_id
+            # "En erken boş saat" yalnızca hastanın ilinde aranır; il seçilmemişse randevu ekranında seçilir
+            ilk = self.app.k.randevu.ilk_musait_slot(s.bolum_id, sehir_id=sehir_id) if sehir_id else None
             icerik.append(ft.FilledButton(
                 "Bu bölümden randevu al", icon=ft.Icons.EVENT_AVAILABLE, height=48,
                 on_click=lambda e: self.app.git("/randevu-al", bolum_id=s.bolum_id, belirti_kaydi_id=kayit.id)))
             if ilk:
                 icerik.append(ft.TextButton(
-                    f"ya da en erken boş saati hemen al: {tarih_metni(ilk.baslangic)} {ilk.baslangic:%H:%M}",
+                    f"ya da {self.aktor.sehir_adi} içinde en erken boş saati hemen al: "
+                    f"{tarih_metni(ilk.baslangic)} {ilk.baslangic:%H:%M}",
                     icon=ft.Icons.BOLT, on_click=lambda e: self._ilk_slotu_al(ilk, kayit.id)))
-            else:
-                icerik.append(ft.Text("Önümüzdeki iki hafta bu bölümde boş saat yok.",
+            elif sehir_id:
+                icerik.append(ft.Text(f"Önümüzdeki iki hafta {self.aktor.sehir_adi} içinde bu bölümde boş saat yok.",
                                       color=ft.Colors.ON_SURFACE_VARIANT))
 
         # Teknik ayrıntılar isteyen için katlanır bölümde

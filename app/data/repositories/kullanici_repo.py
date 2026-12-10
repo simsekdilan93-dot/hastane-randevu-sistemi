@@ -15,11 +15,15 @@ class KullaniciRepository(BaseRepository[Kullanici]):
     def _secim_sql(self) -> str:
         return (
             "SELECT kullanici.*, h.id AS hasta_id, h.dogum_tarihi, h.cinsiyet,"
-            " p.id AS personel_id, p.bolum_id, p.unvan, b.ad AS bolum_adi"
+            " h.sehir_id AS hasta_sehir_id, hsh.ad AS hasta_sehir_adi,"
+            " p.id AS personel_id, p.bolum_id, p.unvan, b.ad AS bolum_adi,"
+            " p.hastane_id, hs.ad AS hastane_adi, hs.sehir_id AS personel_sehir_id"
             " FROM kullanici"
             " LEFT JOIN hasta h ON h.kullanici_id = kullanici.id"
+            " LEFT JOIN sehir hsh ON hsh.id = h.sehir_id"
             " LEFT JOIN personel p ON p.kullanici_id = kullanici.id"
             " LEFT JOIN bolum b ON b.id = p.bolum_id"
+            " LEFT JOIN hastane hs ON hs.id = p.hastane_id"
         )
 
     def _nesneye(self, s: sqlite3.Row) -> Kullanici:
@@ -28,10 +32,11 @@ class KullaniciRepository(BaseRepository[Kullanici]):
         rol = Rol(s["rol"])
         if rol is Rol.HASTA:
             return Hasta(**ortak, hasta_id=s["hasta_id"], dogum_tarihi=tarih_oku(s["dogum_tarihi"]),
-                         cinsiyet=s["cinsiyet"])
+                         cinsiyet=s["cinsiyet"], sehir_id=s["hasta_sehir_id"], sehir_adi=s["hasta_sehir_adi"])
         if rol is Rol.PERSONEL:
             return Personel(**ortak, personel_id=s["personel_id"], bolum_id=s["bolum_id"],
-                            unvan=s["unvan"] or "", bolum_adi=s["bolum_adi"])
+                            unvan=s["unvan"] or "", bolum_adi=s["bolum_adi"], hastane_id=s["hastane_id"],
+                            hastane_adi=s["hastane_adi"], sehir_id=s["personel_sehir_id"])
         return Yonetici(**ortak)
 
     # --- Okuma -----------------------------------------------------------
@@ -44,9 +49,13 @@ class KullaniciRepository(BaseRepository[Kullanici]):
     def personel_profili(self, personel_id: int) -> Personel | None:
         return self._tek(f"{self._secim_sql()} WHERE p.id = ?", (personel_id,))
 
-    def bolum_personeli(self, bolum_id: int) -> list[Personel]:
-        return self._liste(f"{self._secim_sql()} WHERE p.bolum_id = ? AND kullanici.aktif = 1"
-                           " ORDER BY kullanici.ad", (bolum_id,))
+    def bolum_personeli(self, bolum_id: int, sehir_id: int | None = None) -> list[Personel]:
+        """Bölümün aktif doktorları; sehir_id verilirse yalnızca o ildeki hastanelerinkiler."""
+        kosul, params = "p.bolum_id = ? AND kullanici.aktif = 1", [bolum_id]
+        if sehir_id:
+            kosul += " AND hs.sehir_id = ?"
+            params.append(sehir_id)
+        return self._liste(f"{self._secim_sql()} WHERE {kosul} ORDER BY kullanici.ad", params)
 
     def hasta_ara(self, metin: str = "", limit: int = 50) -> list[Hasta]:
         desen = f"%{metin}%"
@@ -70,16 +79,16 @@ class KullaniciRepository(BaseRepository[Kullanici]):
     def hasta_ekle(self, h: Hasta, parola_hash: str) -> Hasta:
         h.id = self._kullanici_ekle(h, parola_hash)
         h.hasta_id = self._calistir(
-            "INSERT INTO hasta (kullanici_id, dogum_tarihi, cinsiyet) VALUES (?, ?, ?)",
-            (h.id, h.dogum_tarihi.isoformat(), h.cinsiyet)).lastrowid
+            "INSERT INTO hasta (kullanici_id, dogum_tarihi, cinsiyet, sehir_id) VALUES (?, ?, ?, ?)",
+            (h.id, h.dogum_tarihi.isoformat(), h.cinsiyet, h.sehir_id)).lastrowid
         h._parola_hash = parola_hash
         return h
 
     def personel_ekle(self, p: Personel, parola_hash: str) -> Personel:
         p.id = self._kullanici_ekle(p, parola_hash)
         p.personel_id = self._calistir(
-            "INSERT INTO personel (kullanici_id, bolum_id, unvan) VALUES (?, ?, ?)",
-            (p.id, p.bolum_id, p.unvan)).lastrowid
+            "INSERT INTO personel (kullanici_id, bolum_id, unvan, hastane_id) VALUES (?, ?, ?, ?)",
+            (p.id, p.bolum_id, p.unvan, p.hastane_id)).lastrowid
         p._parola_hash = parola_hash
         return p
 
@@ -91,6 +100,9 @@ class KullaniciRepository(BaseRepository[Kullanici]):
     def iletisim_guncelle(self, kullanici_id: int, ad: str, soyad: str, telefon: str | None) -> None:
         self._calistir("UPDATE kullanici SET ad = ?, soyad = ?, telefon = ? WHERE id = ?",
                        (ad, soyad, telefon, kullanici_id))
+
+    def hasta_sehri_guncelle(self, hasta_id: int, sehir_id: int | None) -> None:
+        self._calistir("UPDATE hasta SET sehir_id = ? WHERE id = ?", (sehir_id, hasta_id))
 
     def parola_guncelle(self, kullanici_id: int, parola_hash: str) -> None:
         self._calistir("UPDATE kullanici SET parola_hash = ? WHERE id = ?", (parola_hash, kullanici_id))

@@ -48,10 +48,16 @@ class IstatistikGorunumu(Gorunum):
         bas = self.parametreler.get("bas") or date.today() - timedelta(days=29)
         bit = self.parametreler.get("bit") or date.today()
         bolum_id = self.parametreler.get("bolum_id")
-        rapor = self.app.guvenli(self.app.k.istatistik.rapor, a, bas, bit, bolum_id)
+        # Parametre hiç verilmemişse en yoğun il seçilir; "Tüm iller" seçimi None olarak gelir
+        if "sehir_id" in self.parametreler:
+            sehir_id = self.parametreler["sehir_id"]
+        else:
+            sehir_id = (self.app.guvenli(self.app.k.istatistik.en_yogun_sehir, a, bas, bit)
+                        if isinstance(a, Yonetici) else None)
+        rapor = self.app.guvenli(self.app.k.istatistik.rapor, a, bas, bit, bolum_id, sehir_id)
 
         def git(**degisen):
-            p = {"bas": bas, "bit": bit, "bolum_id": bolum_id, **degisen}
+            p = {"bas": bas, "bit": bit, "bolum_id": bolum_id, "sehir_id": sehir_id, **degisen}
             self.app.git("/istatistik", **p)
 
         hazir = ft.SegmentedButton(
@@ -69,6 +75,10 @@ class IstatistikGorunumu(Gorunum):
                 label="Bölüm", width=230, value=str(bolum_id) if bolum_id else "",
                 options=secenekler([(b.id, b.ad) for b in self.app.k.randevu.bolumler()], bos="Tüm bölümler"),
                 on_select=lambda e: git(bolum_id=int(e.control.value) if e.control.value else None)))
+            filtreler.controls.append(ft.Dropdown(
+                label="İl", width=200, value=str(sehir_id) if sehir_id else "", enable_filter=True, menu_height=400,
+                options=secenekler([(s.id, s.ad) for s in self.app.k.randevu.sehirler()], bos="Tüm iller"),
+                on_select=lambda e: git(sehir_id=int(e.control.value) if e.control.value else None)))
 
         if rapor is None:
             return ft.Column([baslik("İstatistikler"), filtreler])

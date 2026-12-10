@@ -15,11 +15,12 @@ class RandevuRepository(BaseRepository[Randevu]):
     def _secim_sql(self) -> str:
         return (
             "SELECT randevu.*, hk.ad || ' ' || hk.soyad AS hasta_adi,"
-            " p.unvan || ' ' || pk.ad || ' ' || pk.soyad AS personel_adi, b.ad AS bolum_adi"
+            " p.unvan || ' ' || pk.ad || ' ' || pk.soyad AS personel_adi, b.ad AS bolum_adi, hs.ad AS hastane_adi"
             " FROM randevu"
             " JOIN hasta h ON h.id = randevu.hasta_id JOIN kullanici hk ON hk.id = h.kullanici_id"
             " JOIN personel p ON p.id = randevu.personel_id JOIN kullanici pk ON pk.id = p.kullanici_id"
             " JOIN bolum b ON b.id = randevu.bolum_id"
+            " LEFT JOIN hastane hs ON hs.id = p.hastane_id"
         )
 
     def _nesneye(self, s: sqlite3.Row) -> Randevu:
@@ -28,7 +29,7 @@ class RandevuRepository(BaseRepository[Randevu]):
             baslangic=dt_oku(s["baslangic"]), bitis=dt_oku(s["bitis"]), durum=RandevuDurumu(s["durum"]),
             notlar=s["notlar"], iptal_nedeni=s["iptal_nedeni"], belirti_kaydi_id=s["belirti_kaydi_id"],
             olusturma=dt_oku(s["olusturma"]), hasta_adi=s["hasta_adi"], personel_adi=s["personel_adi"],
-            bolum_adi=s["bolum_adi"])
+            bolum_adi=s["bolum_adi"], hastane_adi=s["hastane_adi"])
 
     # --- CREATE ------------------------------------------------------------
     def ekle(self, r: Randevu) -> Randevu:

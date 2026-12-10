@@ -16,7 +16,7 @@ Aynı kod tabanından **Windows masaüstü uygulaması (exe)** ve **Android uygu
 | Modül | Hafta | Öne çıkanlar |
 |---|---|---|
 | Kimlik doğrulama | 5 | PBKDF2 (600 000 tur), sunucu tarafı oturum, 5 hatalı denemede kilit, rol tabanlı erişim (hasta / doktor / yönetici) |
-| Randevu | 6 | Çalışma planından slot üretimi, **üç katmanlı çakışma önleme**, durum makinesi, iptal kuralları |
+| Randevu | 6 | **81 il**, 33 poliklinik; il → bölüm → gün → saat adımları, **üç katmanlı çakışma önleme**, durum makinesi, hastanın neden seçerek iptal etmesi |
 | Belirti → bölüm | 7 | Türkçe metin eşleştirme, ağırlıklı kurallar, güven yüzdesi, **acil uyarısı (112)** |
 | Bildirim | 9 | Onay ve hatırlatma (24 saat / 2 saat önce), SMS / e-posta API, yeniden deneme (üstel geri çekilme) |
 | Yapay zekâ | 10 | Claude API, JSON şemalı çıktı, çıktı doğrulama, kural tabanlıya geri dönüş |
@@ -67,7 +67,7 @@ Belirti ekranındaki **"Yapay zekâ ile değerlendir"** anahtarı bundan sonra e
 ## Testler
 
 ```bash
-python -m pytest        # 156 test, ~10 sn
+python -m pytest        # 185 test, ~10 sn
 ```
 
 Ayrıntılar: [docs/TEST_RAPORU.md](docs/TEST_RAPORU.md). Arayüz duman testi ve ekran görüntüleri:
@@ -142,4 +142,5 @@ Python 3.11 · [Flet](https://flet.dev) 1.1.4 (Flutter) · SQLite (saf SQL, para
 ## Bilinen sınırlamalar
 - Her cihaz kendi yerel veritabanını kullanır; cihazlar arası senkronizasyon yoktur. Çok kullanıcılı gerçek kullanım için merkezi bir sunucu gerekir.
 - Yönlendirme kuralları tıbbi olarak doğrulanmamıştır.
-- Sentetik veri seyrek olduğu için doluluk oranları düşük görünür.
+- Sentetik veri seyrek olduğu için doluluk oranları düşük görünür. Örnek randevular yalnızca Ankara'dadır; istatistik ekranı bu yüzden önce en yoğun ili gösterir.
+- Hastane adları ve doktorlar sentetiktir; her ilde tek bir hastane vardır.

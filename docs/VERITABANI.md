@@ -12,6 +12,7 @@
 | `004_bildirim.sql` | 9 | `bildirim` kuyruğu |
 | `005_ai_gunlugu.sql` | 10 | `ai_gunlugu` |
 | `006_indeks_iyilestirme.sql` | 13 | Düşük seçicilikli `ix_randevu_durum` indeksinin kaldırılması (aşağıya bakın) |
+| `007_sehir_hastane.sql` | 1.1 | `sehir` (81 il, id = plaka kodu) ve `hastane` tabloları; `personel.hastane_id`, `hasta.sehir_id` sütunları (`ALTER TABLE ... ADD COLUMN`) |
 
 `Migrator.guncelle()` uygulama her açıldığında çalışır:
 1. `sema_surumu` tablosunu okur.
@@ -123,8 +124,15 @@ with db.islem() as bag:          # BEGIN IMMEDIATE
 
 `test_ornek_veri_kvkk_uyumlu_ve_tutarli` bu kuralları doğrular.
 
+**Var olan veritabanının güncellenmesi (`tamamla`).** Sürüm 1.1'de bölüm sayısı 11'den 33'e çıktı ve her ile bir hastane eklendi. Kullanıcının kendi kayıtları silinmesin diye veritabanı sıfırlanmaz; açılışta `tamamla()` yalnızca eksikleri ekler ve tekrar çalıştırılabilir (idempotent):
+- eksik bölüm ve belirtileri (kurallarıyla),
+- 81 ilin her birine bir hastane (`{İl} Devlet Hastanesi`; ad şablondan üretilir, gerçek kurum verisi değildir),
+- her hastane × bölüm için bir doktor ve hafta içi çalışma planı (yaklaşık 2.640 sentetik doktor, ~0,1 sn).
+
+Binlerce sentetik doktor için PBKDF2 tek tek hesaplansa ilk açılış dakikalar sürerdi; bu hesaplar tek bir ortak hash ile oluşturulur. Parolaları zaten README'deki örnek paroladır; girişte hash hesaba özel tuzla güncel tura yükseltilir.
+
 Komutlar:
 ```bash
-python -m app.data.seed            # boşsa doldur
+python -m app.data.seed            # boşsa doldur, sonra eksikleri tamamla
 python -m app.data.seed --sifirla  # sil ve baştan oluştur
 ```

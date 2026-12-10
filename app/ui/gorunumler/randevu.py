@@ -12,7 +12,7 @@ from app.ui.uygulama import Gorunum
 
 
 class RandevuAlGorunumu(Gorunum):
-    """Adım adım: 1) bölüm  2) gün (yalnızca boş saati olanlar)  3) saat."""
+    """Adım adım: 1) il ve bölüm  2) gün (yalnızca boş saati olanlar)  3) saat."""
     baslik = "Randevu Al"
     roller = (Rol.HASTA,)
     GUN_SAYISI = 14
@@ -20,7 +20,8 @@ class RandevuAlGorunumu(Gorunum):
     def olustur(self) -> ft.Control:
         rs = self.app.k.randevu
         bolumler = rs.bolumler()
-        durum = {"bolum_id": self.parametreler.get("bolum_id"), "doktor_id": None, "gun": None}
+        durum = {"sehir_id": self.aktor.sehir_id, "bolum_id": self.parametreler.get("bolum_id"),
+                 "doktor_id": None, "gun": None}
         kayit_id = self.parametreler.get("belirti_kaydi_id")
         takvim: dict[date, list] = {}   # gün -> [(doktor, [boş slotlar])]
 
@@ -30,9 +31,9 @@ class RandevuAlGorunumu(Gorunum):
 
         def takvimi_hesapla():
             takvim.clear()
-            if not durum["bolum_id"]:
+            if not (durum["bolum_id"] and durum["sehir_id"]):
                 return
-            doktorlar = [d for d in rs.bolum_doktorlari(durum["bolum_id"])
+            doktorlar = [d for d in rs.bolum_doktorlari(durum["bolum_id"], durum["sehir_id"])
                          if not durum["doktor_id"] or d.personel_id == durum["doktor_id"]]
             for i in range(self.GUN_SAYISI):
                 g = date.today() + timedelta(days=i)
@@ -48,7 +49,7 @@ class RandevuAlGorunumu(Gorunum):
 
         def gunleri_ciz():
             gun_bolumu.controls.clear()
-            if not durum["bolum_id"]:
+            if not (durum["bolum_id"] and durum["sehir_id"]):
                 return
             gun_bolumu.controls.append(adim(2, "Gün seçin", "Yalnızca boş saati olan günler gösterilir."))
             if not takvim:
@@ -107,12 +108,21 @@ class RandevuAlGorunumu(Gorunum):
             durum["gun"] = None
             ciz()
 
+        def sehir_sec(e):
+            durum["sehir_id"] = int(e.control.value) if e.control.value else None
+            # Seçilen il bir sonraki randevu ve "en erken boş saat" için hatırlanır
+            self.app.guvenli(self.app.k.auth.sehir_sec, self.aktor, durum["sehir_id"])
+            doktorlari_yukle()
+            durum["gun"] = None
+            ciz()
+
         def doktor_sec(e):
             durum["doktor_id"] = int(e.control.value) if e.control.value else None
             ciz()
 
         def doktorlari_yukle():
-            doktorlar = rs.bolum_doktorlari(durum["bolum_id"]) if durum["bolum_id"] else []
+            doktorlar = (rs.bolum_doktorlari(durum["bolum_id"], durum["sehir_id"])
+                         if durum["bolum_id"] and durum["sehir_id"] else [])
             doktor_dd.options = secenekler([(d.personel_id, d.tam_ad) for d in doktorlar], bos="Fark etmez")
             doktor_dd.value, durum["doktor_id"] = "", None
             doktor_dd.visible = len(doktorlar) > 1
@@ -127,12 +137,17 @@ class RandevuAlGorunumu(Gorunum):
                 else:
                     ciz()
             self.app.onayla("Randevuyu onayla",
-                            f"{doktor.bolum_adi}\n{doktor.tam_ad}\n{tarih_metni(slot.baslangic)} saat "
+                            f"{doktor.hastane_adi or ''}\n{doktor.bolum_adi}\n{doktor.tam_ad}\n"
+                            f"{tarih_metni(slot.baslangic)} saat "
                             f"{slot.baslangic:%H:%M}", al, "Randevu al")
 
         bolum_dd = ft.Dropdown(label="Bölüm (poliklinik)", options=secenekler([(b.id, b.ad) for b in bolumler]),
                                value=str(durum["bolum_id"]) if durum["bolum_id"] else None, on_select=bolum_sec,
                                width=320, enable_filter=True)
+        sehir_dd = ft.Dropdown(label="İl", options=secenekler([(s.id, s.ad) for s in rs.sehirler()]),
+                               value=str(durum["sehir_id"]) if durum["sehir_id"] else None, on_select=sehir_sec,
+                               width=220, enable_filter=True, menu_height=400)
+        bolum_dd.menu_height = 400
         doktor_dd.on_select = doktor_sec
         doktorlari_yukle()
         takvimi_hesapla()
@@ -145,12 +160,58 @@ class RandevuAlGorunumu(Gorunum):
         return ft.Column([
             *ust,
             kart(ft.Column([
-                adim(1, "Bölüm seçin", "Hangi bölüme gideceğinizi bilmiyorsanız önce \"Şikâyetimi Yaz\" sayfasını kullanın."),
-                ft.Row([bolum_dd, doktor_dd], wrap=True, spacing=12, run_spacing=12),
+                adim(1, "İl ve bölüm seçin", "Hangi bölüme gideceğinizi bilmiyorsanız önce \"Şikâyetimi Yaz\" "
+                                             "sayfasını kullanın."),
+                ft.Row([sehir_dd, bolum_dd, doktor_dd], wrap=True, spacing=12, run_spacing=12),
                 gun_bolumu,
                 saat_bolumu,
             ], spacing=16)),
         ], spacing=14, scroll=ft.ScrollMode.AUTO, expand=True)
+
+
+IPTAL_NEDENLERI = ["Randevuya gelemeyeceğim", "Başka bir gün randevu alacağım", "Şikâyetim geçti",
+                   "Başka bir hastaneye gideceğim"]
+
+
+def iptal_edilebilir_mi(app, r: Randevu) -> bool:
+    """Hasta, randevuya belirli bir süreden az kala iptal edemez (servis de aynı kuralı uygular)."""
+    return r.baslangic - datetime.now() >= timedelta(hours=app.k.ayarlar.hasta_iptal_min_saat)
+
+
+def iptal_dugmesi(app, aktor, r: Randevu) -> ft.Control:
+    """'Gelemeyeceğim' düğmesi: ana sayfa ve Randevularım'da ortak."""
+    if not iptal_edilebilir_mi(app, r):
+        return ft.Text(f"Randevuya {app.k.ayarlar.hasta_iptal_min_saat} saatten az kaldığı için uygulamadan iptal "
+                       "edilemez. Gelemeyecekseniz lütfen hastaneyi arayın.", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+    return ft.OutlinedButton(
+        "Gelemeyeceğim, iptal et", icon=ft.Icons.EVENT_BUSY, on_click=lambda e: iptal_penceresi(app, aktor, r),
+        style=ft.ButtonStyle(color=ft.Colors.RED_700, side=ft.BorderSide(1, ft.Colors.RED_700)))
+
+
+def iptal_penceresi(app, aktor, r: Randevu) -> None:
+    """İptal nedenini sorar ve randevuyu iptal eder; boşalan saat başka hastaların alabilmesi için açılır."""
+    neden = ft.RadioGroup(value=IPTAL_NEDENLERI[0],
+                          content=ft.Column([ft.Radio(value=n, label=n) for n in IPTAL_NEDENLERI], spacing=0))
+
+    def iptal(_):
+        app.page.pop_dialog()
+        if app.guvenli(app.k.randevu.iptal_et, aktor, r.id, neden.value,
+                       basari="Randevunuz iptal edildi. Saat başka hastalar için açıldı."):
+            app.yenile()
+
+    app.page.show_dialog(ft.AlertDialog(
+        modal=True, title=ft.Text("Randevuyu iptal et"),
+        content=ft.Column([
+            ft.Text(f"{tarih_metni(r.baslangic)} saat {r.baslangic:%H:%M}", weight=ft.FontWeight.BOLD),
+            ft.Text(f"{r.bolum_adi} — {r.personel_adi}"),
+            *([ft.Text(r.hastane_adi, color=ft.Colors.ON_SURFACE_VARIANT)] if r.hastane_adi else []),
+            ft.Divider(),
+            ft.Text("İptal nedeniniz:"),
+            neden,
+        ], tight=True, spacing=6, width=380),
+        actions=[ft.TextButton("Vazgeç", on_click=lambda e: app.page.pop_dialog()),
+                 ft.FilledButton("Randevuyu iptal et", on_click=iptal,
+                                 style=ft.ButtonStyle(bgcolor=ft.Colors.RED_700))]))
 
 
 class RandevularimGorunumu(Gorunum):
@@ -163,16 +224,18 @@ class RandevularimGorunumu(Gorunum):
         gelecek = sorted([r for r in randevular if r.baslangic >= simdi and r.durum.aktif_mi], key=lambda r: r.baslangic)
         diger = [r for r in randevular if r not in gelecek]
         return ft.Column([
-            baslik("Randevularım"),
-            ft.Text("Yaklaşan", size=16, weight=ft.FontWeight.BOLD),
-            *([self._kart(r, iptal_edilebilir=True) for r in gelecek] or
+            baslik("Randevularım", "Gelemeyeceğiniz randevuyu iptal edin; saat başka bir hastaya açılsın."),
+            ft.Text("Yaklaşan randevular", size=16, weight=ft.FontWeight.BOLD),
+            *([self._kart(r, yaklasan=True) for r in gelecek] or
               [bos_durum("Yaklaşan randevunuz yok.", ft.Icons.EVENT_AVAILABLE)]),
             ft.FilledTonalButton("Yeni randevu al", icon=ft.Icons.ADD, on_click=lambda e: self.app.git("/randevu-al")),
-            ft.Text("Geçmiş ve iptal edilenler", size=16, weight=ft.FontWeight.BOLD),
-            *([self._kart(r) for r in diger] or [bos_durum("Kayıt yok.")]),
+            ft.ExpansionTile(
+                title=ft.Text(f"Geçmiş ve iptal edilen randevular ({len(diger)})", size=16, weight=ft.FontWeight.BOLD),
+                controls=[self._kart(r) for r in diger] or [bos_durum("Kayıt yok.")],
+                tile_padding=ft.Padding.symmetric(horizontal=4)),
         ], spacing=10, scroll=ft.ScrollMode.AUTO, expand=True)
 
-    def _kart(self, r: Randevu, iptal_edilebilir: bool = False) -> ft.Control:
+    def _kart(self, r: Randevu, yaklasan: bool = False) -> ft.Control:
         _, gecmis = self.app.k.randevu.detay(self.aktor, r.id)
         bildirimler = self.app.k.bildirim.randevu_bildirimleri(r.id)
         detaylar = [ft.Text(f"{g.zaman:%d.%m.%Y %H:%M} · {g.eski_durum or '—'} → {g.yeni_durum}"
@@ -181,21 +244,15 @@ class RandevularimGorunumu(Gorunum):
                              color=ft.Colors.ON_SURFACE_VARIANT) for b in bildirimler]
         if r.iptal_nedeni:
             detaylar.append(ft.Text(f"İptal nedeni: {r.iptal_nedeni}", size=12))
-        return kart(ft.Column([
+        ogeler: list[ft.Control] = [
             ft.Row([ft.Text(f"{tarih_metni(r.baslangic)} · {r.baslangic:%H:%M}", weight=ft.FontWeight.BOLD, expand=True),
                     rozet(r.durum.value)]),
             ft.Text(f"{r.bolum_adi} — {r.personel_adi}"),
-            ft.Row([
-                ft.TextButton("İptal et", icon=ft.Icons.CANCEL_OUTLINED, visible=iptal_edilebilir,
-                              on_click=lambda e: self._iptal(r)),
-            ]),
-            ft.ExpansionTile(title=ft.Text("Ayrıntılar", size=13), controls=detaylar, dense=True),
-        ], spacing=4), padding=12)
-
-    def _iptal(self, r: Randevu):
-        def iptal():
-            if self.app.guvenli(self.app.k.randevu.iptal_et, self.aktor, r.id, basari="Randevu iptal edildi."):
-                self.app.yenile()
-        self.app.onayla("Randevuyu iptal et", f"{tarih_metni(r.baslangic)} {r.baslangic:%H:%M} tarihli "
-                                              f"{r.bolum_adi} randevunuz iptal edilsin mi?", iptal, "İptal et",
-                        tehlikeli=True)
+        ]
+        if r.hastane_adi:
+            ogeler.append(ft.Text(r.hastane_adi, size=13, color=ft.Colors.ON_SURFACE_VARIANT))
+        if yaklasan:
+            ogeler.append(ft.Container(iptal_dugmesi(self.app, self.aktor, r), padding=ft.Padding.only(top=6)))
+        ogeler.append(ft.ExpansionTile(title=ft.Text("Ayrıntılar", size=13), controls=detaylar, dense=True,
+                                       tile_padding=ft.Padding.symmetric(horizontal=4)))
+        return kart(ft.Column(ogeler, spacing=4), padding=12)

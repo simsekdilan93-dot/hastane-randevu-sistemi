@@ -56,6 +56,8 @@ class Hasta(Kullanici):
     hasta_id: int | None = None
     dogum_tarihi: date | None = None
     cinsiyet: str | None = None  # K / E / D (belirtmek istemiyor)
+    sehir_id: int | None = None   # randevu ekranında varsayılan il
+    sehir_adi: str | None = None
 
     def __post_init__(self):
         self.rol = Rol.HASTA
@@ -84,6 +86,9 @@ class Personel(Kullanici):
     bolum_id: int | None = None
     unvan: str = ""
     bolum_adi: str | None = None
+    hastane_id: int | None = None
+    hastane_adi: str | None = None
+    sehir_id: int | None = None   # hastanenin ili (JOIN ile)
 
     def __post_init__(self):
         self.rol = Rol.PERSONEL

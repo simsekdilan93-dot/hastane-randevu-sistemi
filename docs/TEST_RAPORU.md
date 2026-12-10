@@ -1,6 +1,6 @@
 # Test Raporu (Hafta 13)
 
-**Araç:** pytest · **Komut:** `python -m pytest` · **Sonuç:** **156 test, 156 geçti, 0 kaldı** (~5–10 sn)
+**Araç:** pytest · **Komut:** `python -m pytest` · **Sonuç:** **185 test, 185 geçti, 0 kaldı** (~5–10 sn)
 
 ## Test dağılımı
 
@@ -12,6 +12,8 @@
 | `test_bildirim.py` | 18 | Hatırlatma zamanlaması, yeniden deneme, gerçek HTTP ile sahte SMS sunucusu |
 | `test_gecmis_istatistik.py` | 23 | Geçmiş erişim kuralları (G1–G3), filtreler, metrikler, sıra panosu, CSV |
 | `test_veritabani_ve_entegrasyon.py` | 11 | Migration, FK / CHECK / CASCADE / RESTRICT, transaction geri alma, sentetik veri, uçtan uca akış |
+| `test_sehir_ve_poliklinik.py` | 24 | 81 il ve hastane, her ilde her poliklinik, `tamamla` tekrar çalıştırılabilirlik, il filtresi (doktor, ilk boş saat, istatistik), Türkçe sıralama, yeni polikliniklere yönlendirme, iptal nedeni |
+| `test_arayuz_duman.py` | 5 | Her rolün her sayfası (masaüstü ve telefon genişliği) ve iptal penceresi, pencere açmadan kurulur |
 
 ## Birim testleri ve entegrasyon testleri
 

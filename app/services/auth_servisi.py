@@ -8,7 +8,7 @@ from app.config import Ayarlar
 from app.core import dogrulama as d
 from app.core.guvenlik import parola_dogrula, parola_hashle, token_ozeti, token_uret, yeniden_hashlenmeli
 from app.core.hatalar import DogrulamaHatasi, KimlikDogrulamaHatasi
-from app.data.repositories import BolumRepository, KullaniciRepository, OturumRepository
+from app.data.repositories import BolumRepository, KullaniciRepository, OturumRepository, SehirRepository
 from app.data.repositories.base import dt_oku
 from app.data.veritabani import Veritabani
 from app.models import Hasta, Kullanici, Personel, Rol
@@ -25,7 +25,8 @@ class AuthServisi:
 
     # ------------------------------------------------------------------ kayıt
     def kayit_ol(self, *, eposta: str, parola: str, parola_tekrar: str, ad: str, soyad: str,
-                 dogum_tarihi: str, cinsiyet: str | None = None, telefon: str | None = None) -> Hasta:
+                 dogum_tarihi: str, cinsiyet: str | None = None, telefon: str | None = None,
+                 sehir_id: int | None = None) -> Hasta:
         """Yalnızca hasta kendini kaydedebilir; personel hesabını yönetici açar."""
         eposta = d.eposta(eposta)
         d.parola_politikasi(parola)
@@ -37,10 +38,13 @@ class AuthServisi:
         if cinsiyet not in (None, "", "K", "E", "D"):
             raise DogrulamaHatasi("Cinsiyet K, E ya da D olmalıdır.")
         hasta = Hasta(eposta=eposta, ad=d.zorunlu(ad, "Ad"), soyad=d.zorunlu(soyad, "Soyad"),
-                      telefon=d.telefon(telefon), dogum_tarihi=dt, cinsiyet=cinsiyet or None)
+                      telefon=d.telefon(telefon), dogum_tarihi=dt, cinsiyet=cinsiyet or None,
+                      sehir_id=sehir_id or None)
         parola_hash = parola_hashle(parola, self.ayarlar.parola_iterasyon)
         with self.db.islem() as bag:
             repo = KullaniciRepository(bag)
+            if hasta.sehir_id and not SehirRepository(bag).var_mi(hasta.sehir_id):
+                raise DogrulamaHatasi("Geçersiz il.")
             if repo.eposta_ile(eposta):
                 raise DogrulamaHatasi("Bu e-posta adresiyle kayıtlı bir hesap var.")
             return repo.hasta_ekle(hasta, parola_hash)
@@ -138,6 +142,14 @@ class AuthServisi:
         if token:
             with self.db.islem() as bag:
                 OturumRepository(bag).sil(token_ozeti(token))
+
+    @yetki(Rol.HASTA)
+    def sehir_sec(self, aktor: Kullanici, sehir_id: int | None) -> None:
+        """Hastanın varsayılan ili (randevu ekranı ve 'en erken boş saat' bu ile göre çalışır)."""
+        with self.db.islem() as bag:
+            if sehir_id and not SehirRepository(bag).var_mi(sehir_id):
+                raise DogrulamaHatasi("Geçersiz il.")
+            KullaniciRepository(bag).hasta_sehri_guncelle(aktor.hasta_id, sehir_id or None)
 
     def parola_degistir(self, token: str, eski: str, yeni: str) -> str:
         """Parola değişince tüm oturumlar kapatılır, yeni token döner."""

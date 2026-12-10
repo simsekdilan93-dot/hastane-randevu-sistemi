@@ -63,6 +63,10 @@ class Olay:
 
 async def main(page: ft.Page):
     CIKTI.mkdir(parents=True, exist_ok=True)
+    # Görüntüler sırayla numaralanır; araya ekran eklenince eski numaralı dosyalar kalmasın.
+    # Yalnızca bu aracın ürettiği "NN_ad.png" biçimindeki dosyalar silinir.
+    for eski in CIKTI.glob("[0-9][0-9]_*.png"):
+        eski.unlink()
     page.window.width, page.window.height = 1280, 860
     k = konteyner_hazirla()
     # Tek ve kalıcı bir Screenshot denetimi: her rota değişiminde yalnızca içindeki kök
@@ -120,6 +124,8 @@ async def main(page: ft.Page):
     kbb = next(b for b in k.randevu.bolumler() if b.kod == "KBB")
     git("/randevu-al", bolum_id=kbb.id); await cek("hasta_randevu_al")
     git("/randevularim"); await cek("hasta_randevularim")
+    # Not: açılır pencereler (iptal onayı vb.) Screenshot kökünün dışında çizildiği için burada
+    # yakalanamaz; kurulumları tests/test_arayuz_duman.py ile denetlenir.
     git("/gecmis"); await cek("hasta_gecmis")
     git("/istatistik"); await cek("hasta_yetkisiz_sayfa_engellendi", 0.8)
     git("/profil"); await cek("hasta_profil")

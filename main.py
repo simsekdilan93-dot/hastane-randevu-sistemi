@@ -13,7 +13,7 @@ import sys
 import flet as ft
 
 from app.config import Ayarlar
-from app.data.seed import doldur
+from app.data.seed import doldur, tamamla
 from app.services.konteyner import Konteyner
 from app.ui.gorunumler.ana import AnaSayfaGorunumu, ProfilGorunumu
 from app.ui.gorunumler.belirti import BelirtiGorunumu
@@ -44,6 +44,9 @@ def konteyner_hazirla() -> Konteyner:
             sonuc = doldur(_konteyner.db, ayarlar)
             if "atlandi" not in sonuc:
                 logging.getLogger("hrys").info("İlk açılış: sentetik örnek veri yüklendi %s", sonuc)
+            eklenen = tamamla(_konteyner.db, ayarlar)
+            if any(eklenen.get(k) for k in ("bolum", "belirti", "hastane", "doktor")):
+                logging.getLogger("hrys").info("Örnek veri tamamlandı %s", eklenen)
         _konteyner.zamanlayici.baslat()
         logging.getLogger("hrys").info("Veritabanı: %s", ayarlar.veritabani_yolu)
     return _konteyner

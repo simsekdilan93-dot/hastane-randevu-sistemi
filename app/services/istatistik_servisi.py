@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from app.core.hatalar import DogrulamaHatasi
-from app.data.repositories import CalismaPlaniRepository, KullaniciRepository, RandevuRepository
+from app.data.repositories import CalismaPlaniRepository, RandevuRepository
 from app.data.repositories.istatistik_repo import IstatistikRepository
 from app.data.veritabani import Veritabani
 from app.models import Kullanici, Personel, Randevu, RandevuDurumu, Rol
@@ -84,40 +84,60 @@ class IstatistikServisi:
     def _bolum_kisiti(aktor: Kullanici, bolum_id: int | None) -> int | None:
         return aktor.bolum_id if isinstance(aktor, Personel) else bolum_id
 
-    def _kapasite(self, bag, bolum_id: int, bas: date, bit: date) -> int:
-        """Çalışma planına göre aralıktaki toplam slot sayısı."""
-        toplam = 0
-        prepo = CalismaPlaniRepository(bag)
-        for doktor in KullaniciRepository(bag).bolum_personeli(bolum_id):
-            planlar = {p.haftanin_gunu: p for p in prepo.personel_plani(doktor.personel_id)}
-            gun = bas
-            while gun <= bit:
-                if gun.weekday() in planlar:
-                    toplam += len(slotlari_uret(planlar[gun.weekday()], gun))
-                gun += timedelta(days=1)
-        return toplam
+    @staticmethod
+    def _kapasite(bag, bolum_id: int, bas: date, bit: date, sehir_id: int | None = None) -> int:
+        """Çalışma planına göre aralıktaki toplam slot sayısı.
+
+        Bir planın günlük slot sayısı tarihe bağlı değildir; bu yüzden her plan için
+        (günlük slot sayısı x aralıktaki o haftanın günü sayısı) toplanır. 81 ilde binlerce
+        doktor varken doktor doktor, gün gün dolaşmak yavaştı (tek sorgu + aritmetik).
+        """
+        gun_sayilari = [0] * 7
+        gun = bas
+        while gun <= bit:
+            gun_sayilari[gun.weekday()] += 1
+            gun += timedelta(days=1)
+        return sum(len(slotlari_uret(p, bas)) * gun_sayilari[p.haftanin_gunu]
+                   for p in CalismaPlaniRepository(bag).bolum_planlari(bolum_id, sehir_id))
 
     @yetki(Rol.PERSONEL, Rol.YONETICI)
-    def rapor(self, aktor: Kullanici, bas: date, bit: date, bolum_id: int | None = None) -> IstatistikRaporu:
+    def en_yogun_sehir(self, aktor: Kullanici, bas: date, bit: date) -> int | None:
+        """Aralıkta en çok randevusu olan il (istatistik ekranının varsayılan filtresi).
+
+        Tüm ülkenin kapasitesine bölünen doluluk, randevular birkaç ilde toplandığında %0'a
+        yakın çıkar ve okunmaz; ekran bu yüzden önce en yoğun ili gösterir."""
+        with self.db.islem(yazma=False) as bag:
+            s = bag.execute(
+                "SELECT hs.sehir_id FROM randevu r JOIN personel p ON p.id = r.personel_id"
+                " JOIN hastane hs ON hs.id = p.hastane_id WHERE r.baslangic >= ? AND r.baslangic < ?"
+                " GROUP BY hs.sehir_id ORDER BY COUNT(*) DESC, hs.sehir_id LIMIT 1",
+                (bas.isoformat(), (bit + timedelta(days=1)).isoformat())).fetchone()
+        return s[0] if s else None
+
+    @yetki(Rol.PERSONEL, Rol.YONETICI)
+    def rapor(self, aktor: Kullanici, bas: date, bit: date, bolum_id: int | None = None,
+              sehir_id: int | None = None) -> IstatistikRaporu:
         if bas > bit:
             raise DogrulamaHatasi("Başlangıç tarihi bitişten sonra olamaz.")
         if (bit - bas).days > 366:
             raise DogrulamaHatasi("En fazla 1 yıllık aralık seçilebilir.")
         bolum_id = self._bolum_kisiti(aktor, bolum_id)
+        if isinstance(aktor, Personel) and aktor.sehir_id:   # doktor yalnızca kendi ilindeki bölümünü görür
+            sehir_id = aktor.sehir_id
         with self.db.islem(yazma=False) as bag:
             repo = IstatistikRepository(bag)
-            durumlar = repo.durum_dagilimi(bas, bit, bolum_id)
+            durumlar = repo.durum_dagilimi(bas, bit, bolum_id, sehir_id)
             bolumler = []
-            for s in repo.bolum_bazinda(bas, bit, bolum_id):
-                kapasite = self._kapasite(bag, s["bolum_id"], bas, bit)
+            for s in repo.bolum_bazinda(bas, bit, bolum_id, sehir_id):
+                kapasite = self._kapasite(bag, s["bolum_id"], bas, bit, sehir_id)
                 bolumler.append(BolumIstatistigi(
                     bolum_id=s["bolum_id"], bolum=s["bolum"], toplam=s["toplam"], dolu=s["dolu"] or 0,
                     iptal=s["iptal"] or 0, gelmedi=s["gelmedi"] or 0, tamamlandi=s["tamamlandi"] or 0,
                     kapasite=kapasite, doluluk=oran(s["dolu"] or 0, kapasite)))
-            saatler = repo.saat_dagilimi(bas, bit, bolum_id)
-            gunler = {GUN_ADLARI[g]: repo.gun_dagilimi(bas, bit, bolum_id).get(g, 0) for g in range(7)}
-            trend = repo.gunluk_trend(bas, bit, bolum_id)
-            guncellenmemis = repo.guncellenmemis_gecmis(self.saat().strftime("%Y-%m-%d %H:%M"), bas, bit, bolum_id)
+            saatler = repo.saat_dagilimi(bas, bit, bolum_id, sehir_id)
+            gunler = {GUN_ADLARI[g]: repo.gun_dagilimi(bas, bit, bolum_id, sehir_id).get(g, 0) for g in range(7)}
+            trend = repo.gunluk_trend(bas, bit, bolum_id, sehir_id)
+            guncellenmemis = repo.guncellenmemis_gecmis(self.saat().strftime("%Y-%m-%d %H:%M"), bas, bit, bolum_id, sehir_id)
 
         toplam = sum(durumlar.values())
         sonuclanan = durumlar.get("tamamlandi", 0) + durumlar.get("gelmedi", 0) + durumlar.get("geldi", 0)

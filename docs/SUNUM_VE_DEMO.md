@@ -14,7 +14,7 @@
 | 6 | Yönlendirme | Kural tabanlı puanlama → yapay zekâ (JSON şema + doğrulama) → her zaman kurala geri dönüş; acil uyarısı | 1,5 dk |
 | 7 | Bildirim | Kuyruk + zamanlayıcı + yeniden deneme; API anahtarı `.env` içinde | 0,5 dk |
 | 8 | İstatistik | Doluluk formülü; eksik veri uyarısı; 0'dan başlayan grafikler | 0,5 dk |
-| 9 | Test ve kalite | 156 test, 9 düzeltilen hata (testle, ölçümle, ekran görüntüsüyle ve exe'yi çalıştırarak bulundu) | 1 dk |
+| 9 | Test ve kalite | 185 test, 13 düzeltilen hata (testle, ölçümle, ekran görüntüsüyle ve exe'yi çalıştırarak bulundu) | 1 dk |
 | 10 | Yapay zekâ kullanımı | Geliştirmede yapay zekâ asistanı kullanıldı; çıktısı doğrulanmadan kabul edilmedi (yakalanan hatalar) | 0,5 dk |
 | 11 | Sınırlamalar ve gelecek | Merkezi sunucu, gerçek SMS sağlayıcısı, arayüz testleri | 0,5 dk |
 
@@ -52,7 +52,7 @@ Slaytlarda kullanılacak görseller:
   3. `app/core/guvenlik.py`: PBKDF2, tuz, sabit zamanlı karşılaştırma
   4. `yonlendirme/yapay_zeka.py` → `cikti_dogrula` ve `hibrit.py`: doğrulama ve geri dönüş
   5. `app/services/yetki.py`: `@yetki` dekoratörü
-- Terminalde `python -m pytest` çalıştırıp 156 testin geçtiğini göstermek.
+- Terminalde `python -m pytest` çalıştırıp 185 testin geçtiğini göstermek.
 
 ## Teslim kontrol listesi
 - [ ] `git tag v1.0.0` oluşturuldu ve uzak depoya gönderildi (`git push --tags`)

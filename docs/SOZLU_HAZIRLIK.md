@@ -303,14 +303,14 @@ CSV, UTF-8 BOM ve `;` ayırıcıyla üretilir (Türkçe Excel doğrudan açar).
 - Yapay zekâ için sahte istemci kullanıldı.
 - SMS için yerel `http.server` ile **gerçek HTTP** isteği atıldı: 200, 429, 401, 503, zaman aşımı.
 
-**S: Testler hangi hataları buldu?** → `docs/HATA_LISTESI.md`. 9 hata:
-- 4'ü test ve ölçümle bulundu.
-- 3'ü arayüz ekran görüntüleriyle bulundu.
+**S: Testler hangi hataları buldu?** → `docs/HATA_LISTESI.md`. 13 hata:
+- 5'i test ve ölçümle bulundu (biri, tarihe bağlı olarak kırılan bir testti: #10).
+- 5'i arayüz ekran görüntüleriyle bulundu (ikisini kullanıcı bildirdi: #11, #12).
 - 1'i kod incelemesiyle bulundu.
-- 1'i exe'nin elle çalıştırılmasıyla bulundu.
+- 2'si exe'nin derlenip çalıştırılmasıyla bulundu.
 
 **S: Neyi test etmediniz?**
-- Arayüzün otomatik testleri yok; bunun yerine ekran görüntüsü duman testi var.
+- Arayüzün görsel otomatik testi yok. Bunun yerine (1) her rolün her sayfasını pencere açmadan kuran duman testi (`tests/test_arayuz_duman.py`) ve (2) ekran görüntüsü aracı var.
 - Gerçek ücretli API'ler ve çok süreçli yük testi yapılmadı.
 - *Nerede?* `docs/TEST_RAPORU.md`.
 

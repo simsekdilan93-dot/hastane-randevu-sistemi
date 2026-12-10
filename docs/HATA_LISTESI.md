@@ -5,6 +5,7 @@ Test yazarken, ölçüm yaparken ve arayüzü gerçek istemcide çalıştırırk
 - **#8:** Ölçümle bulundu; düzeltmesi testle korunuyor.
 - **#9:** Exe elle çalıştırılarak bulundu ve aynı yolla doğrulandı.
 - **#5–#7:** Arayüz hataları. Otomatik birim testi yok; `tools/ekran_goruntusu.py` ile alınan ekran görüntüleriyle bulundu ve düzeltme yine ekran görüntüsüyle doğrulandı.
+- **#10–#13 (sürüm 1.1):** #10 tarihe bağlı olarak kırılan bir testle, #11 ve #12 kullanıcının gönderdiği ekran görüntüleriyle, #13 dağıtım zip'inin boyutuyla bulundu. #11 ve #12 sonrası pencere açmadan çalışan arayüz duman testi eklendi (`tests/test_arayuz_duman.py`).
 
 | # | Modül | Hata | Nasıl bulundu | Düzeltme | Testi |
 |---|---|---|---|---|---|
@@ -17,6 +18,10 @@ Test yazarken, ölçüm yaparken ve arayüzü gerçek istemcide çalıştırırk
 | 7 | Arayüz (giriş) | Giriş kartı geniş pencerede sola yaslıydı, metin alanları düğmeden dardı | Ekran görüntüsü | Ortalama `Row(alignment=CENTER)` ile, alanlar `CrossAxisAlignment.STRETCH` ile | Ekran görüntüsü 01 |
 | 8 | Performans (ilk açılış) | İlk açılışta örnek veri yüklenirken pencere ~13 sn boş kalıyordu (telefonda çok daha uzun) | Exe denemesinde günlükte "örnek veri yüklendi" satırının gecikmesi; ölçüm: hash başına 0,24 sn × 55 hesap | Sentetik hesaplar 10 000 turla oluşturulur; girişte güncel tura yükseltme eklendi (13 sn → 0,4 sn) | `test_dusuk_turlu_hash_basarili_giriste_guncel_ture_yukseltilir`, `test_yeniden_hashlenmeli` |
 | 9 | Dağıtım (exe) | Tek dosyalık exe açılırken Flet istemcisini zip'ten çıkaramadı (`PermissionError: d3dcompiler_47.dll`); hatadan sonra süreç kapanmadan asılı kaldı | Derlenen exe'nin geçici veri klasörüyle çalıştırılması | Klasör (onedir) derlemesi: istemci derleme sırasında exe'nin yanına açılır, `FLET_VIEW_PATH` ile kullanılır. Başlatma hatası günlüğe yazılır, kullanıcıya ileti kutusu gösterilir ve süreç `os._exit` ile kapanır | Elle: `dist/HRYS/HRYS.exe` çalıştırıldı, günlükte "Flet View found via FLET_VIEW_PATH" ve "App session started" görüldü |
+| 10 | Veri / test | Belirti kaydının zamanı veritabanının varsayılan değerinden (gerçek saat) geliyordu; diğer servisler gibi enjekte edilen saati kullanmıyordu | `test_gecmis_filtreleri` gerçek tarih testteki sabit tarihe (8 Aralık) denk gelince kırıldı; değişiklikler geri alınınca da kırık olduğu görüldü | `BelirtiServisi` saati `Konteyner`'den alır, kayıt zamanını kendisi yazar | `test_gecmis_filtreleri` (her gün aynı sonucu verir) |
+| 11 | Arayüz (kayıt) | Dar pencerede kayıt formunda Cinsiyet yerine boş gri kutu görünüyordu | Kullanıcının ekran görüntüsü | `wrap=True` olan satırdaki `expand`'li açılır menü Flutter'da çizilemiyordu; öğeler alt alta alındı. Taşan onay metni de satır kaydıracak şekilde düzeltildi | `test_arayuz_duman.py` (sayfa kurulumu) + ekran görüntüsü 02 |
+| 12 | Arayüz (bölüm ve il listeleri) | "Çocuk Sağlığı" ve "Üroloji" listenin sonunda görünüyordu | Kullanıcının ekran görüntüsü | SQLite `ORDER BY` baytlara göre sıralar; Türkçe alfabe sırası için `turkce_sirala_anahtari` eklendi | `test_bolumler_turkce_alfabe_sirasinda`, `test_turkce_siralama_anahtari` |
+| 13 | Dağıtım (exe) | Dağıtım zip'i 66 MB'tan 126 MB'a çıktı | Derleme çıktısının boyutu; klasör boyutları tek tek incelendi | APK denemesi için kurulan `flet-cli`'nin PyInstaller hook'u istemciyi bir kez daha zip olarak ve kullanılmayan Pillow/Tk paketlerini ekliyordu; `hrys.spec` içinde dışarıda bırakıldı (68 MB) | Elle: yeni exe kuruldu ve açıldı, günlükte "App session started" görüldü |
 
 ## Ayrıntılar
 

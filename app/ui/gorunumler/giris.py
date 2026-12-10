@@ -77,6 +77,9 @@ class KayitGorunumu(Gorunum):
                                hint_text="+90 5xx xxx xx xx")
         cinsiyet = ft.Dropdown(label="Cinsiyet", options=secenekler(
             [("K", "Kadın"), ("E", "Erkek"), ("D", "Belirtmek istemiyorum")]), value="D")
+        il = ft.Dropdown(label="Yaşadığınız il", enable_filter=True, menu_height=400, width=400,
+                         options=secenekler([(s.id, s.ad) for s in self.app.k.randevu.sehirler()]),
+                         helper_text="Randevular bu ile göre gösterilir")
         parola = ft.TextField(label="Parola", password=True, can_reveal_password=True,
                               helper="En az 8 karakter, harf ve rakam")
         tekrar = ft.TextField(label="Parola (tekrar)", password=True, can_reveal_password=True)
@@ -94,7 +97,8 @@ class KayitGorunumu(Gorunum):
             hasta = self.app.guvenli(
                 self.app.k.auth.kayit_ol, eposta=eposta.value, parola=parola.value, parola_tekrar=tekrar.value,
                 ad=ad.value, soyad=soyad.value, telefon=telefon.value, cinsiyet=cinsiyet.value or None,
-                dogum_tarihi=secilen["dogum"].isoformat() if secilen["dogum"] else "")
+                dogum_tarihi=secilen["dogum"].isoformat() if secilen["dogum"] else "",
+                sehir_id=int(il.value) if il.value else None)
             if hasta:
                 self.app.mesaj("Kayıt başarılı. Şimdi giriş yapabilirsiniz.")
                 self.app.git("/giris")
@@ -107,7 +111,7 @@ class KayitGorunumu(Gorunum):
                 # Ayrı satırlarda: wrap=True satırda expand'li öğe Flutter'da hata verip gri kutu çiziyordu
                 ft.Row([tarih_secici(self.app.page, "Doğum tarihi", None,
                                      lambda d: secilen.__setitem__("dogum", d), son=date.today())]),
-                cinsiyet,
+                cinsiyet, il,
                 parola, tekrar, kvkk_satiri,
                 ft.FilledButton("Kayıt Ol", icon=ft.Icons.PERSON_ADD, on_click=kaydet, height=44),
             ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)),

@@ -20,10 +20,10 @@ from typing import Callable, Protocol
 from app.config import Ayarlar
 from app.core.hatalar import (BulunamadiHatasi, CakismaHatasi, DogrulamaHatasi, IsKuraliHatasi,
                               YetkisizErisimHatasi)
-from app.data.repositories import (BolumRepository, CalismaPlaniRepository, KullaniciRepository,
+from app.data.repositories import (BolumRepository, CalismaPlaniRepository, KullaniciRepository, SehirRepository,
                                    RandevuRepository)
 from app.data.veritabani import Veritabani
-from app.models import (Bolum, CalismaPlani, DurumDegisikligi, Hasta, Kullanici, Personel, Randevu,
+from app.models import (Bolum, CalismaPlani, Sehir, DurumDegisikligi, Hasta, Kullanici, Personel, Randevu,
                         RandevuDurumu, Rol, Slot)
 from app.services.yetki import rol_kontrol, yetki
 
@@ -63,9 +63,13 @@ class RandevuServisi:
         with self.db.islem(yazma=False) as bag:
             return BolumRepository(bag).aktifler()
 
-    def bolum_doktorlari(self, bolum_id: int) -> list[Personel]:
+    def sehirler(self) -> list[Sehir]:
         with self.db.islem(yazma=False) as bag:
-            return KullaniciRepository(bag).bolum_personeli(bolum_id)
+            return SehirRepository(bag).tumu()
+
+    def bolum_doktorlari(self, bolum_id: int, sehir_id: int | None = None) -> list[Personel]:
+        with self.db.islem(yazma=False) as bag:
+            return KullaniciRepository(bag).bolum_personeli(bolum_id, sehir_id)
 
     # ------------------------------------------------------------ takvim
     def _gun_slotlari(self, bag, personel_id: int, gun: date) -> list[Slot]:
@@ -80,11 +84,12 @@ class RandevuServisi:
         with self.db.islem(yazma=False) as bag:
             return self._gun_slotlari(bag, personel_id, gun)
 
-    def ilk_musait_slot(self, bolum_id: int, gun_sayisi: int = 14) -> Slot | None:
-        """Bölümdeki en erken boş slot (belirti yönlendirmesinden 'hemen randevu al' için)."""
+    def ilk_musait_slot(self, bolum_id: int, gun_sayisi: int = 14, sehir_id: int | None = None) -> Slot | None:
+        """Bölümdeki en erken boş slot (belirti yönlendirmesinden 'hemen randevu al' için).
+        sehir_id verilirse yalnızca o ildeki doktorlara bakılır."""
         bugun = self.saat().date()
         with self.db.islem(yazma=False) as bag:
-            doktorlar = KullaniciRepository(bag).bolum_personeli(bolum_id)
+            doktorlar = KullaniciRepository(bag).bolum_personeli(bolum_id, sehir_id)
             for i in range(gun_sayisi):
                 gun = bugun + timedelta(days=i)
                 adaylar = [s for p in doktorlar for s in self._gun_slotlari(bag, p.personel_id, gun) if not s.dolu]

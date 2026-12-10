@@ -63,6 +63,7 @@ class Randevu(Varlik):
     hasta_adi: str | None = None
     personel_adi: str | None = None
     bolum_adi: str | None = None
+    hastane_adi: str | None = None
 
     def cakisir_mi(self, bas: datetime, bit: datetime) -> bool:
         """[bas, bit) aralığı bu randevuyla kesişiyor mu?"""

@@ -8,7 +8,8 @@ import flet as ft
 from app.data.migrator import Migrator
 from app.models import Hasta, Personel, Yonetici
 from app.ui.bilesenler import baslik, bilgi_kutusu, kart, rozet, sayi_karti
-from app.ui.gorunumler.ortak import tarih_metni
+from app.ui.gorunumler.ortak import secenekler, tarih_metni
+from app.ui.gorunumler.randevu import iptal_dugmesi
 from app.ui.uygulama import Gorunum
 
 
@@ -56,8 +57,11 @@ class AnaSayfaGorunumu(Gorunum):
                 ogeler.append(kart(ft.Column([
                     ft.Text(f"{tarih_metni(r.baslangic)} · {r.baslangic:%H:%M}", size=18, weight=ft.FontWeight.BOLD),
                     ft.Row([ft.Text(f"{r.bolum_adi} — {r.personel_adi}", expand=True), rozet(r.durum.value)]),
-                    ft.TextButton(f"Tüm randevularım ({len(yaklasan)})", icon=ft.Icons.CHEVRON_RIGHT,
-                                  on_click=lambda e: self.app.git("/randevularim")),
+                    *([ft.Text(r.hastane_adi, size=13)] if r.hastane_adi else []),
+                    ft.Row([iptal_dugmesi(self.app, a, r),
+                            ft.TextButton(f"Tüm randevularım ({len(yaklasan)})", icon=ft.Icons.CHEVRON_RIGHT,
+                                          on_click=lambda e: self.app.git("/randevularim"))],
+                           wrap=True, spacing=8, run_spacing=4),
                 ], spacing=6), renk=ft.Colors.PRIMARY_CONTAINER))
             else:
                 ogeler.append(bilgi_kutusu("Yaklaşan randevunuz yok."))
@@ -122,12 +126,19 @@ class ProfilGorunumu(Gorunum):
                     ("Rol", a.rol.etiket)]
         if isinstance(a, Hasta):
             bilgiler.append(("Doğum tarihi", a.dogum_tarihi.strftime("%d.%m.%Y") if a.dogum_tarihi else "—"))
+            il = ft.Dropdown(label="İl (randevu için)", width=260, enable_filter=True, menu_height=400,
+                             value=str(a.sehir_id) if a.sehir_id else None,
+                             options=secenekler([(s.id, s.ad) for s in self.app.k.randevu.sehirler()]),
+                             on_select=lambda e: self.app.guvenli(self.app.k.auth.sehir_sec, self.aktor,
+                                                                  int(e.control.value) if e.control.value else None,
+                                                                  basari="İl kaydedildi."))
         if isinstance(a, Personel):
             bilgiler.append(("Bölüm", a.bolum_adi or "—"))
+            bilgiler.append(("Hastane", a.hastane_adi or "—"))
         return ft.Column([
             baslik("Profil"),
-            kart(ft.Column([ft.Row([ft.Text(e, width=120, color=ft.Colors.ON_SURFACE_VARIANT), ft.Text(d)])
-                            for e, d in bilgiler])),
+            kart(ft.Column([*(ft.Row([ft.Text(e, width=120, color=ft.Colors.ON_SURFACE_VARIANT), ft.Text(d)])
+                              for e, d in bilgiler), *([il] if isinstance(a, Hasta) else [])])),
             kart(ft.Column([ft.Text("Parola değiştir", weight=ft.FontWeight.BOLD), eski, yeni,
                             ft.FilledButton("Parolayı değiştir", icon=ft.Icons.KEY, on_click=degistir)], spacing=10)),
             ft.OutlinedButton("Çıkış yap", icon=ft.Icons.LOGOUT, on_click=self.app.cikis),

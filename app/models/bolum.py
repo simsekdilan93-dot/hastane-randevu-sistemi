@@ -16,6 +16,20 @@ class Bolum(Varlik):
 
 
 @dataclass
+class Sehir(Varlik):
+    """İl. id = plaka kodu (01 Adana ... 81 Düzce)."""
+
+    ad: str = ""
+
+
+@dataclass
+class Hastane(Varlik):
+    sehir_id: int = 0
+    ad: str = ""
+    sehir_adi: str | None = None
+
+
+@dataclass
 class CalismaPlani(Varlik):
     """Bir personelin haftanın belirli bir günündeki çalışma saatleri.
 
