@@ -51,6 +51,10 @@ class Ayarlar:
     oturum_mutlak_saat: int = 8
     max_basarisiz_giris: int = 5
     kilit_dakika: int = 5
+    # Şifremi unuttum: tek kullanımlık kod
+    sifirlama_kod_dakika: int = 15        # kodun geçerlilik süresi
+    sifirlama_max_deneme: int = 5         # bir koda en fazla hatalı deneme
+    sifirlama_bekleme_sn: int = 60        # aynı e-postaya yeni kod için bekleme
     # Randevu iş kuralları
     randevu_ileri_gun: int = 60
     hasta_max_aktif_randevu: int = 5

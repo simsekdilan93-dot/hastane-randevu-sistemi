@@ -37,9 +37,29 @@ Bu uygulamada istemci ve veritabanı aynı cihazdadır, anında çıkış ve par
 
 ## Başarısız giriş
 
-- Hesap yoksa da parola yanlışsa da **aynı mesaj** gösterilir: "E-posta veya parola hatalı." Saldırgan hangi e-postaların kayıtlı olduğunu öğrenemez (kullanıcı numaralandırma koruması).
+- Hesap yoksa da parola yanlışsa da **aynı mesaj** gösterilir: "E-posta veya şifre hatalı." Saldırgan hangi e-postaların kayıtlı olduğunu öğrenemez (kullanıcı numaralandırma koruması).
 - **5 hatalı denemede** hesap **5 dakika kilitlenir** (kaba kuvvet / brute-force koruması). Kilit süresince doğru parola da reddedilir.
 - Başarılı giriş sayacı sıfırlar.
+
+## Şifremi unuttum (sürüm 1.1)
+
+Kod: `app/services/parola_sifirlama.py` · Tablo: `parola_sifirlama` (migration 008) · Testler: `tests/test_parola_sifirlama.py`
+
+Akış: e-posta → 6 haneli kod (e-posta ya da SMS kanalıyla) → kod + yeni şifre. OWASP *Forgot Password Cheat Sheet* önerilerine göre:
+
+| Kural | Uygulama |
+|---|---|
+| S1 Hesap numaralandırmaya karşı | Mesaj her durumda aynıdır: "Bu e-posta adresiyle kayıtlı bir hesap varsa…". Kayıtsız adres için de kod satırı açılır ve aynı bekleme kuralı uygulanır, ama bu kod hiçbir şifreyi değiştiremez. Gönderim hatası da kullanıcıya farklı bir mesajla yansıtılmaz (yalnızca günlüğe yazılır). |
+| S2 Kodun saklanması | `secrets` ile üretilir; veritabanında yalnızca SHA-256 özeti tutulur. |
+| S3 Süre ve tek kullanım | 15 dakika geçerlidir. Yeni kod istenince eskisi, şifre yenilenince adrese ait bütün kodlar geçersiz olur. |
+| S4 Kaba kuvvete karşı | Bir koda en fazla 5 hatalı deneme; deneme sayacı hata fırlatılmadan önce kaydedilir (geri alınmaz). Aynı adrese 60 saniye içinde ikinci kod gönderilmez. Yeni şifre kuralları koddan **önce** denetlenir; yazım hatası deneme hakkı harcatmaz. |
+| S5 Yenileme sonrası | Bütün oturumlar kapanır, hesap kilidi kalkar. |
+
+**Demo modu:** Bildirim kanalı `konsol` ise mesaj gerçekten gönderilmez; kod bu yüzden ekranda da gösterilir. S1'i korumak için kayıtsız adreste de (işe yaramayan) bir kod gösterilir. `eposta` ya da `sms` kanalında kod ekranda **gösterilmez**.
+
+**Sınırlama:** 6 haneli kodun özeti, veritabanı ele geçirilirse çevrimdışı olarak kısa sürede çözülebilir (10⁶ olasılık). Kısa geçerlilik süresi ve tek kullanım bu riski sınırlar; daha güçlü bir çözüm, uzun ve rastgele bir bağlantı (token) göndermektir.
+
+**Şifre değiştirme (Profil):** mevcut şifre doğrulanır, yeni şifre iki kez yazılır ve eskisiyle aynı olamaz; değişince diğer oturumlar kapanır.
 
 ## Rol tabanlı erişim
 
@@ -69,7 +89,7 @@ Sahiplik (nesne düzeyinde yetki) ayrıca kontrol edilir:
 | A03 Enjeksiyon | Tüm SQL sorguları parametreli. LLM isteminde kullanıcı metni `<belirti_metni>` içinde veri olarak işaretlenir. |
 | A04 Güvensiz tasarım | Çakışma kontrolü veritabanında da (UNIQUE indeks). Durum makinesi geçersiz geçişleri engeller. |
 | A05 Yanlış yapılandırma | Gizli anahtarlar `.env` / ortam değişkeninde, `.gitignore`'da |
-| A07 Kimlik doğrulama hataları | Kilitleme, genel hata mesajı, oturum süreleri, parola politikası |
+| A07 Kimlik doğrulama hataları | Kilitleme, genel hata mesajı, oturum süreleri, parola politikası, güvenli şifre sıfırlama (S1–S5) |
 | A09 Günlükleme eksikliği | Randevu durum geçmişi (kim, ne zaman), AI çağrı günlüğü, bildirim deneme kayıtları |
 
 ## Bilinen sınırlamalar

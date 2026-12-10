@@ -156,6 +156,12 @@ async def main(page: ft.Page):
     git("/bildirimler"); await cek("yonetici_bildirimler")
     app.cikis()
 
+    # --- Şifremi unuttum (sona eklendi: önceki dosya numaraları değişmesin) ----------
+    git("/sifremi-unuttum", eposta=DEMO_HESAPLAR["hasta"][0])
+    dugme = bul(page, lambda c: isinstance(c, ft.FilledButton) and c.content == "Kod gönder")
+    dugme.on_click(None)
+    await cek("sifremi_unuttum_kod_gonderildi")
+
     sonuc = KOK / "docs" / "ekranlar" / "_sonuc.txt"
     sonuc.write_text("\n".join(HATALAR) or "HATA YOK", encoding="utf-8")
     print("SONUC:", "HATA YOK" if not HATALAR else f"{len(HATALAR)} hata", flush=True)

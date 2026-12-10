@@ -15,7 +15,7 @@ from tests.conftest import SabitSaat
 
 def test_migrationlar_sirali_ve_tekrar_calistirilabilir(k):
     m = Migrator(k.db)
-    assert m.mevcut_surum() == 7
+    assert m.mevcut_surum() == 8
     assert m.guncelle() == []                       # ikinci çalıştırma hiçbir şey yapmaz
     assert k.uygulanan_migrationlar[0] == "001_cekirdek_sema.sql"
 

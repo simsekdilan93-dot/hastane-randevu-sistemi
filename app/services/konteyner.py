@@ -16,6 +16,7 @@ from app.data.migrator import Migrator
 from app.data.veritabani import Veritabani
 from app.integrations.bildirim_saglayicilar import BildirimSaglayici, saglayici_olustur
 from app.integrations.llm_istemci import AnthropicIstemcisi, LLMIstemcisi
+from app.services.parola_sifirlama import ParolaSifirlamaServisi
 from app.services.auth_servisi import AuthServisi
 from app.services.belirti_servisi import BelirtiServisi
 from app.services.bildirim_servisi import BildirimServisi, BildirimZamanlayici
@@ -41,6 +42,7 @@ class Konteyner:
                                         saglayici or saglayici_olustur(self.ayarlar.bildirim_kanali), saat)
         self.randevu.dinleyici_ekle(self.bildirim)   # gözlemci kaydı: modül entegrasyonu
         self.zamanlayici = BildirimZamanlayici(self.bildirim)
+        self.sifirlama = ParolaSifirlamaServisi(self.db, self.ayarlar, self.bildirim.saglayici, saat)
 
         kural = KuralTabanliYonlendirici()
         hibrit = None

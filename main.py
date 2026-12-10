@@ -18,14 +18,14 @@ from app.services.konteyner import Konteyner
 from app.ui.gorunumler.ana import AnaSayfaGorunumu, ProfilGorunumu
 from app.ui.gorunumler.belirti import BelirtiGorunumu
 from app.ui.gorunumler.gecmis import GecmisGorunumu
-from app.ui.gorunumler.giris import GirisGorunumu, KayitGorunumu
+from app.ui.gorunumler.giris import GirisGorunumu, KayitGorunumu, SifremiUnuttumGorunumu
 from app.ui.gorunumler.personel import PersonelGorunumu, SiraPanosuGorunumu
 from app.ui.gorunumler.randevu import RandevuAlGorunumu, RandevularimGorunumu
 from app.ui.gorunumler.yonetim import BildirimlerGorunumu, IstatistikGorunumu
 from app.ui.uygulama import Uygulama
 
 ROTALAR = {
-    "/giris": GirisGorunumu, "/kayit": KayitGorunumu, "/ana": AnaSayfaGorunumu, "/profil": ProfilGorunumu,
+    "/giris": GirisGorunumu, "/kayit": KayitGorunumu, "/sifremi-unuttum": SifremiUnuttumGorunumu, "/ana": AnaSayfaGorunumu, "/profil": ProfilGorunumu,
     "/belirti": BelirtiGorunumu, "/randevu-al": RandevuAlGorunumu, "/randevularim": RandevularimGorunumu,
     "/gecmis": GecmisGorunumu, "/personel": PersonelGorunumu, "/sira": SiraPanosuGorunumu,
     "/istatistik": IstatistikGorunumu, "/bildirimler": BildirimlerGorunumu,

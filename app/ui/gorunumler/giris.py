@@ -5,6 +5,7 @@ from datetime import date
 
 import flet as ft
 
+from app.core.hatalar import UygulamaHatasi
 from app.data.seed import DEMO_HESAPLAR
 from app.ui.bilesenler import ANA_RENK, bilgi_kutusu, kart
 from app.ui.gorunumler.ortak import secenekler, tarih_secici
@@ -24,7 +25,7 @@ class GirisGorunumu(Gorunum):
     def olustur(self) -> ft.Control:
         eposta = ft.TextField(label="E-posta", keyboard_type=ft.KeyboardType.EMAIL, autofocus=True,
                               prefix_icon=ft.Icons.EMAIL_OUTLINED)
-        parola = ft.TextField(label="Parola", password=True, can_reveal_password=True,
+        parola = ft.TextField(label="Şifre", password=True, can_reveal_password=True,
                               prefix_icon=ft.Icons.LOCK_OUTLINE)
         hata = ft.Text("", color=ft.Colors.RED_700, visible=False)
 
@@ -53,7 +54,10 @@ class GirisGorunumu(Gorunum):
                     text_align=ft.TextAlign.CENTER),
             ft.Text("Belirtinizi yazın, doğru polikliniğe randevu alın.", color=ft.Colors.ON_SURFACE_VARIANT,
                     text_align=ft.TextAlign.CENTER),
-            kart(ft.Column([eposta, parola, hata,
+            kart(ft.Column([eposta, parola,
+                            ft.Row([ft.TextButton("Şifremi unuttum", on_click=lambda e: self.app.git(
+                                "/sifremi-unuttum", eposta=eposta.value or ""))], alignment=ft.MainAxisAlignment.END),
+                            hata,
                             ft.FilledButton("Giriş Yap", icon=ft.Icons.LOGIN, on_click=giris, height=44),
                             ft.TextButton("Hesabınız yok mu? Hasta kaydı oluşturun",
                                           on_click=lambda e: self.app.git("/kayit"))],
@@ -80,9 +84,9 @@ class KayitGorunumu(Gorunum):
         il = ft.Dropdown(label="Yaşadığınız il", enable_filter=True, menu_height=400, width=400,
                          options=secenekler([(s.id, s.ad) for s in self.app.k.randevu.sehirler()]),
                          helper_text="Randevular bu ile göre gösterilir")
-        parola = ft.TextField(label="Parola", password=True, can_reveal_password=True,
+        parola = ft.TextField(label="Şifre", password=True, can_reveal_password=True,
                               helper="En az 8 karakter, harf ve rakam")
-        tekrar = ft.TextField(label="Parola (tekrar)", password=True, can_reveal_password=True)
+        tekrar = ft.TextField(label="Şifre (tekrar)", password=True, can_reveal_password=True)
         kvkk = ft.Checkbox()
         # Checkbox etiketi satır kaydırmadığı için metin ayrı, genişleyen bir Text olarak verilir
         kvkk_satiri = ft.Row([kvkk, ft.Text("Kişisel verilerimin randevu hizmeti amacıyla işlenmesine ilişkin "
@@ -116,4 +120,75 @@ class KayitGorunumu(Gorunum):
                 ft.FilledButton("Kayıt Ol", icon=ft.Icons.PERSON_ADD, on_click=kaydet, height=44),
             ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)),
             bilgi_kutusu("Personel hesapları yönetici tarafından açılır. Bu form yalnızca hasta kaydı içindir."),
+        ], spacing=12))
+
+
+class SifremiUnuttumGorunumu(Gorunum):
+    """1) E-posta -> doğrulama kodu  2) Kod + yeni şifre. Kurallar: app/services/parola_sifirlama.py"""
+
+    baslik = "Şifremi Unuttum"
+    roller = None
+
+    def olustur(self) -> ft.Control:
+        servis = self.app.k.sifirlama
+        eposta = ft.TextField(label="E-posta", keyboard_type=ft.KeyboardType.EMAIL, autofocus=True,
+                              value=self.parametreler.get("eposta", ""), prefix_icon=ft.Icons.EMAIL_OUTLINED)
+        kod = ft.TextField(label="6 haneli kod", max_length=6, keyboard_type=ft.KeyboardType.NUMBER,
+                           input_filter=ft.NumbersOnlyInputFilter(), prefix_icon=ft.Icons.PIN_OUTLINED)
+        yeni = ft.TextField(label="Yeni şifre", password=True, can_reveal_password=True,
+                            helper="En az 8 karakter, harf ve rakam")
+        tekrar = ft.TextField(label="Yeni şifre (tekrar)", password=True, can_reveal_password=True)
+        durum = ft.Column(spacing=8)
+        hata = ft.Text("", color=ft.Colors.RED_700, visible=False)
+        ikinci_adim = ft.Column(visible=False, spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+
+        def hata_goster(metin: str | None):
+            hata.value, hata.visible = metin or "", bool(metin)
+
+        def kod_gonder(_=None):
+            hata_goster(None)
+            try:
+                sonuc = servis.kod_gonder(eposta.value or "")
+            except UygulamaHatasi as e:
+                hata_goster(e.mesaj)
+                self.app.page.update()
+                return
+            durum.controls = [bilgi_kutusu(sonuc.mesaj, "basari")]
+            if sonuc.demo_kodu:
+                durum.controls.append(bilgi_kutusu(
+                    f"Demo modu: bildirimler gerçekten gönderilmiyor (kanal: konsol). Kodunuz: {sonuc.demo_kodu}",
+                    "uyari"))
+            ikinci_adim.visible = True
+            gonder_dugmesi.content = "Kodu yeniden gönder"
+            self.app.page.update()
+
+        def sifirla(_=None):
+            hata_goster(None)
+            try:
+                servis.sifirla(eposta.value or "", kod.value or "", yeni.value or "", tekrar.value or "")
+            except UygulamaHatasi as e:
+                hata_goster(e.mesaj)
+                self.app.page.update()
+                return
+            self.app.mesaj("Şifreniz yenilendi. Yeni şifrenizle giriş yapabilirsiniz.")
+            self.app.git("/giris")
+
+        eposta.on_submit = kod_gonder
+        tekrar.on_submit = sifirla
+        gonder_dugmesi = ft.FilledButton("Kod gönder", icon=ft.Icons.SEND, on_click=kod_gonder, height=44)
+        ikinci_adim.controls = [
+            ft.Divider(),
+            ft.Text("2. Kodu ve yeni şifrenizi girin", weight=ft.FontWeight.BOLD),
+            kod, yeni, tekrar,
+            ft.FilledButton("Şifremi yenile", icon=ft.Icons.LOCK_RESET, on_click=sifirla, height=44),
+        ]
+        return _ortala(ft.Column([
+            ft.Row([ft.IconButton(ft.Icons.ARROW_BACK, tooltip="Girişe dön", on_click=lambda e: self.app.git("/giris")),
+                    ft.Text("Şifremi Unuttum", size=22, weight=ft.FontWeight.BOLD)]),
+            kart(ft.Column([
+                ft.Text("1. Kayıtlı e-posta adresinizi yazın", weight=ft.FontWeight.BOLD),
+                ft.Text("Adresinize (SMS kanalı açıksa telefonunuza) 6 haneli bir doğrulama kodu gönderilir.",
+                        size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                eposta, gonder_dugmesi, durum, ikinci_adim, hata,
+            ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)),
         ], spacing=12))

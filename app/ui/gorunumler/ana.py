@@ -110,16 +110,18 @@ class ProfilGorunumu(Gorunum):
 
     def olustur(self) -> ft.Control:
         a = self.aktor
-        eski = ft.TextField(label="Mevcut parola", password=True, can_reveal_password=True)
-        yeni = ft.TextField(label="Yeni parola", password=True, can_reveal_password=True,
+        eski = ft.TextField(label="Mevcut şifre", password=True, can_reveal_password=True)
+        yeni = ft.TextField(label="Yeni şifre", password=True, can_reveal_password=True,
                             helper="En az 8 karakter, harf ve rakam")
+        tekrar = ft.TextField(label="Yeni şifre (tekrar)", password=True, can_reveal_password=True)
 
         def degistir(_):
-            token = self.app.guvenli(self.app.k.auth.parola_degistir, self.app.token, eski.value or "", yeni.value or "",
-                                     basari="Parola değiştirildi. Diğer cihazlardaki oturumlar kapatıldı.")
+            token = self.app.guvenli(self.app.k.auth.parola_degistir, self.app.token, eski.value or "",
+                                     yeni.value or "", tekrar.value or "",
+                                     basari="Şifreniz değiştirildi. Diğer cihazlardaki oturumlar kapatıldı.")
             if token:
                 self.app.token = token
-                eski.value = yeni.value = ""
+                eski.value = yeni.value = tekrar.value = ""
                 self.app.page.update()
 
         bilgiler = [("Ad Soyad", a.tam_ad), ("E-posta", a.eposta), ("Telefon", a.telefon or "—"),
@@ -139,7 +141,13 @@ class ProfilGorunumu(Gorunum):
             baslik("Profil"),
             kart(ft.Column([*(ft.Row([ft.Text(e, width=120, color=ft.Colors.ON_SURFACE_VARIANT), ft.Text(d)])
                               for e, d in bilgiler), *([il] if isinstance(a, Hasta) else [])])),
-            kart(ft.Column([ft.Text("Parola değiştir", weight=ft.FontWeight.BOLD), eski, yeni,
-                            ft.FilledButton("Parolayı değiştir", icon=ft.Icons.KEY, on_click=degistir)], spacing=10)),
+            kart(ft.Column([
+                ft.Row([ft.Icon(ft.Icons.LOCK_RESET, color=ft.Colors.PRIMARY),
+                        ft.Text("Şifre değiştir", size=17, weight=ft.FontWeight.BOLD)]),
+                ft.Text("Mevcut şifrenizi hatırlamıyorsanız çıkış yapıp giriş ekranındaki \"Şifremi unuttum\" "
+                        "bağlantısını kullanın.", size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                eski, yeni, tekrar,
+                ft.FilledButton("Şifreyi değiştir", icon=ft.Icons.KEY, on_click=degistir)],
+                spacing=10, width=420)),
             ft.OutlinedButton("Çıkış yap", icon=ft.Icons.LOGOUT, on_click=self.app.cikis),
         ], spacing=16, scroll=ft.ScrollMode.AUTO, expand=True)

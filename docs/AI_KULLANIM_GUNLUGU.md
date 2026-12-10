@@ -23,7 +23,7 @@ Asistan dosya okuyup yazabiliyor, terminalde komut çalıştırabiliyor (test, d
 | Alan | Yapay zekânın katkısı | İnsan denetimi / doğrulama |
 |---|---|---|
 | Mimari ve şema | Katmanlı yapı, ER modeli, migration'lar | Yönergedeki teslim listesiyle karşılaştırma |
-| İş kuralları (K1–K9, B1–B5, G1–G3) | Kuralların tanımı ve kodu | Her kural için ayrı test (185 test) |
+| İş kuralları (K1–K9, B1–B5, G1–G3) | Kuralların tanımı ve kodu | Her kural için ayrı test (198 test) |
 | Güvenlik | PBKDF2, oturum, kilit, rol kontrolü | Testler + güvenlik notu |
 | Arayüz | Flet görünümleri | Gerçek istemcide çalıştırma + ekran görüntüleri |
 | Belgeler | Taslaklar | Kodla tutarlılık kontrolü (ör. test adlarının gerçekten var olması) |

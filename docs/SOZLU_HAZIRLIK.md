@@ -126,6 +126,14 @@
 
 ---
 
+**S: "Şifremi unuttum" nasıl çalışıyor, neden güvenli?** (sürüm 1.1)
+- E-postaya (ya da SMS ile) 6 haneli, 15 dakika geçerli, tek kullanımlık bir kod gider; veritabanında kodun yalnızca SHA-256 özeti tutulur.
+- Ekrandaki mesaj, e-posta kayıtlı olsun olmasın aynıdır. Kayıtsız adres için de kod satırı açılır, ama o kod hiçbir şifreyi değiştiremez; böylece kimse "bu e-posta sistemde var mı?" diye deneyemez.
+- 6 hane kaba kuvvetle denenmesin diye bir koda en fazla 5 hatalı deneme yapılabilir; aynı adrese 60 saniyede bir kod gönderilir.
+- Şifre yenilenince bütün oturumlar kapanır ve hesap kilidi kalkar.
+- *Demo:* Bildirim kanalı `konsol` iken mesaj gerçekten gönderilmediği için kod ekranda gösterilir.
+- *Nerede?* `app/services/parola_sifirlama.py`, `docs/GUVENLIK_NOTU.md`.
+
 ## Hafta 6 — Randevu modülü
 
 **S: Slot modeli nedir? Slotları neden veritabanında saklamadınız?**

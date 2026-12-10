@@ -37,9 +37,9 @@ def telefon(deger: str | None) -> str | None:
 def parola_politikasi(parola: str | None) -> str:
     """En az 8 karakter, en az bir harf ve bir rakam."""
     if not parola or len(parola) < 8:
-        raise DogrulamaHatasi("Parola en az 8 karakter olmalıdır.")
+        raise DogrulamaHatasi("Şifre en az 8 karakter olmalıdır.")
     if not re.search(r"[A-Za-zÇĞİÖŞÜçğıöşü]", parola) or not re.search(r"\d", parola):
-        raise DogrulamaHatasi("Parola en az bir harf ve bir rakam içermelidir.")
+        raise DogrulamaHatasi("Şifre en az bir harf ve bir rakam içermelidir.")
     return parola
 
 

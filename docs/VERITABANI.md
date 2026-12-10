@@ -13,6 +13,7 @@
 | `005_ai_gunlugu.sql` | 10 | `ai_gunlugu` |
 | `006_indeks_iyilestirme.sql` | 13 | Düşük seçicilikli `ix_randevu_durum` indeksinin kaldırılması (aşağıya bakın) |
 | `007_sehir_hastane.sql` | 1.1 | `sehir` (81 il, id = plaka kodu) ve `hastane` tabloları; `personel.hastane_id`, `hasta.sehir_id` sütunları (`ALTER TABLE ... ADD COLUMN`) |
+| `008_parola_sifirlama.sql` | 1.1 | "Şifremi unuttum" kodları: e-posta, kod özeti, son geçerlilik, deneme sayısı (bkz. GUVENLIK_NOTU.md) |
 
 `Migrator.guncelle()` uygulama her açıldığında çalışır:
 1. `sema_surumu` tablosunu okur.

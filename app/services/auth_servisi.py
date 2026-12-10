@@ -14,7 +14,7 @@ from app.data.veritabani import Veritabani
 from app.models import Hasta, Kullanici, Personel, Rol
 from app.services.yetki import yetki
 
-GENEL_GIRIS_HATASI = "E-posta veya parola hatalı."
+GENEL_GIRIS_HATASI = "E-posta veya şifre hatalı."
 
 
 class AuthServisi:
@@ -31,7 +31,7 @@ class AuthServisi:
         eposta = d.eposta(eposta)
         d.parola_politikasi(parola)
         if parola != parola_tekrar:
-            raise DogrulamaHatasi("Parolalar eşleşmiyor.")
+            raise DogrulamaHatasi("Şifreler eşleşmiyor.")
         dt = d.tarih(dogum_tarihi, "Doğum tarihi")
         if dt > self.saat().date() or dt.year < 1900:
             raise DogrulamaHatasi("Doğum tarihi geçersiz.")
@@ -151,12 +151,16 @@ class AuthServisi:
                 raise DogrulamaHatasi("Geçersiz il.")
             KullaniciRepository(bag).hasta_sehri_guncelle(aktor.hasta_id, sehir_id or None)
 
-    def parola_degistir(self, token: str, eski: str, yeni: str) -> str:
+    def parola_degistir(self, token: str, eski: str, yeni: str, yeni_tekrar: str | None = None) -> str:
         """Parola değişince tüm oturumlar kapatılır, yeni token döner."""
         aktor = self.dogrula(token)
         if not parola_dogrula(eski, aktor.parola_hash):
-            raise KimlikDogrulamaHatasi("Mevcut parola hatalı.")
+            raise KimlikDogrulamaHatasi("Mevcut şifre hatalı.")
         d.parola_politikasi(yeni)
+        if yeni_tekrar is not None and yeni != yeni_tekrar:
+            raise DogrulamaHatasi("Yeni şifreler eşleşmiyor.")
+        if parola_dogrula(yeni, aktor.parola_hash):
+            raise DogrulamaHatasi("Yeni şifre mevcut şifreyle aynı olamaz.")
         simdi = self.saat()
         yeni_token = token_uret()
         with self.db.islem() as bag:

@@ -57,7 +57,7 @@ flowchart TB
 - Repository iş kuralı bilmez.
 - Servisler Flet bilmez.
 
-Bu sayede iş katmanı arayüz olmadan test edilebilir: 185 testin hiçbiri pencere açmaz (arayüz duman testi sahte bir sayfa nesnesi kullanır).
+Bu sayede iş katmanı arayüz olmadan test edilebilir: 198 testin hiçbiri pencere açmaz (arayüz duman testi sahte bir sayfa nesnesi kullanır).
 
 ### Neden katmanlı mimari?
 1. **Test edilebilirlik:** İş kuralları (çakışma kontrolü, yetki) arayüzden bağımsız olduğu için pytest ile doğrudan test edilir.

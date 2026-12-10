@@ -73,7 +73,7 @@ def test_hasta_sayfalari(kont, genislik):
 
 def test_giris_ve_kayit_sayfalari(kont):
     app, hatalar = _uygulama(kont)
-    _gez(app, hatalar, ["/giris", "/kayit"])
+    _gez(app, hatalar, ["/giris", "/kayit", "/sifremi-unuttum"])
 
 
 def test_personel_ve_yonetici_sayfalari(kont):
@@ -92,3 +92,39 @@ def test_iptal_penceresi_kurulur(kont):
     iptal_penceresi(app, hasta, r)
     pencere = app.page.show_dialog.call_args.args[0]
     assert isinstance(pencere, ft.AlertDialog) and "iptal" in pencere.title.value.lower()
+
+
+def _tum_denetimler(kok):
+    """Denetim ağacını dolaşır (controls / content / title alanları)."""
+    yigin, sonuc = [kok], []
+    while yigin:
+        c = yigin.pop()
+        if isinstance(c, ft.Control):
+            sonuc.append(c)
+            for alan in ("controls", "content", "title"):
+                deger = getattr(c, alan, None)
+                yigin.extend(deger if isinstance(deger, list) else [deger] if deger is not None else [])
+    return sonuc
+
+
+def _bul(app, tur, **ozellik):
+    return next(c for c in _tum_denetimler(app.page.controls[-1]) if isinstance(c, tur)
+                and all(getattr(c, k, None) == v for k, v in ozellik.items()))
+
+
+def test_sifremi_unuttum_ekrani_bastan_sona(kont):
+    """Düğmelere basılarak: kod gönder -> ekrandaki demo kodu -> yeni şifre -> yeni şifreyle giriş."""
+    app, hatalar = _uygulama(kont)
+    mesajlar: list[str] = []
+    app.mesaj = lambda metin, hata=False: (hatalar if hata else mesajlar).append(metin)
+    app.git("/sifremi-unuttum", eposta="hasta02@ornek.test")
+    _bul(app, ft.FilledButton, content="Kod gönder").on_click(None)
+    demo = next(c.value for c in _tum_denetimler(app.page.controls[-1])
+                if isinstance(c, ft.Text) and isinstance(c.value, str) and c.value.startswith("Demo modu"))
+    kod = demo.rsplit(" ", 1)[-1]
+    _bul(app, ft.TextField, label="6 haneli kod").value = kod
+    _bul(app, ft.TextField, label="Yeni şifre").value = "Unuttum123"
+    _bul(app, ft.TextField, label="Yeni şifre (tekrar)").value = "Unuttum123"
+    _bul(app, ft.FilledButton, content="Şifremi yenile").on_click(None)
+    assert hatalar == [] and app.rota == "/giris" and "yenilendi" in mesajlar[-1]
+    assert kont.auth.giris("hasta02@ornek.test", "Unuttum123")[0]
