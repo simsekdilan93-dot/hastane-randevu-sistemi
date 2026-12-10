@@ -67,7 +67,7 @@ Belirti ekranındaki **"Yapay zekâ ile değerlendir"** anahtarı bundan sonra e
 ## Testler
 
 ```bash
-python -m pytest        # 198 test, ~10 sn
+python -m pytest        # 208 test, ~10 sn
 ```
 
 Ayrıntılar: [docs/TEST_RAPORU.md](docs/TEST_RAPORU.md). Arayüz duman testi ve ekran görüntüleri:

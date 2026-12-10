@@ -31,7 +31,9 @@ log = logging.getLogger("hrys.sifirlama")
 
 GENEL_GONDERIM_MESAJI = ("Bu e-posta adresiyle kayıtlı bir hesap varsa doğrulama kodu gönderildi. "
                          "Kod {dakika} dakika geçerlidir.")
-GECERSIZ_KOD = "Kod hatalı ya da süresi dolmuş. Gerekirse yeni kod isteyin."
+# Hesabın varlığını belli etmeden (S1) en sık nedeni hatırlatır: adresteki yazım hatası
+GECERSIZ_KOD = ("Kod hatalı ya da süresi dolmuş. E-posta adresini kayıt olurken yazdığınız gibi girdiğinizden "
+                "emin olun; gerekirse yeni kod isteyin.")
 
 
 @dataclass

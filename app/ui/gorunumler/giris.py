@@ -199,6 +199,7 @@ class SifremiUnuttumGorunumu(Gorunum):
                             helper="En az 8 karakter, harf ve rakam")
         tekrar = ft.TextField(label="Yeni şifre (tekrar)", password=True, can_reveal_password=True)
         durum = ft.Column(spacing=8)
+        adres_satiri = ft.Row(spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         hata = ft.Text("", color=ft.Colors.RED_700, visible=False)
         ikinci_adim = ft.Column(visible=False, spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
 
@@ -213,6 +214,13 @@ class SifremiUnuttumGorunumu(Gorunum):
                 hata_goster(e.mesaj)
                 self.app.page.update()
                 return
+            # Kod bu adrese bağlıdır: adres sonradan değişirse kod tutmaz. Bu yüzden alan kilitlenir.
+            eposta.value = (eposta.value or "").strip().lower()
+            eposta.read_only = True
+            adres_satiri.controls = [
+                ft.Icon(ft.Icons.MARK_EMAIL_READ_OUTLINED, size=18, color=SOLUK_METIN),
+                ft.Text(f"Kod gönderilen adres: {eposta.value}", size=13, color=SOLUK_METIN, expand=True),
+                ft.TextButton("Adresi değiştir", on_click=adresi_degistir)]
             durum.controls = [bilgi_kutusu(sonuc.mesaj, "basari")]
             if sonuc.demo_kodu:
                 durum.controls.append(bilgi_kutusu(
@@ -220,6 +228,16 @@ class SifremiUnuttumGorunumu(Gorunum):
                     "uyari"))
             ikinci_adim.visible = True
             gonder_dugmesi.content = "Kodu yeniden gönder"
+            self.app.page.update()
+
+        def adresi_degistir(_=None):
+            eposta.read_only = False
+            adres_satiri.controls = []
+            durum.controls = []
+            ikinci_adim.visible = False
+            kod.value = ""
+            gonder_dugmesi.content = "Kod gönder"
+            hata_goster(None)
             self.app.page.update()
 
         def sifirla(_=None):
@@ -248,5 +266,5 @@ class SifremiUnuttumGorunumu(Gorunum):
             ft.Text("1. Kayıtlı e-posta adresinizi yazın", weight=ft.FontWeight.BOLD),
             ft.Text("Adresinize (SMS kanalı açıksa telefonunuza) 6 haneli bir doğrulama kodu gönderilir.",
                     size=13, color=SOLUK_METIN),
-            eposta, gonder_dugmesi, durum, ikinci_adim, hata,
+            eposta, adres_satiri, gonder_dugmesi, durum, ikinci_adim, hata,
         ], spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH))

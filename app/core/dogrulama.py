@@ -6,7 +6,9 @@ from datetime import date, datetime
 
 from app.core.hatalar import DogrulamaHatasi
 
-EPOSTA_DESENI = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
+# Yerel kısım ve alan adı noktayla başlayamaz/bitemez, art arda nokta içeremez
+# ("ali.@gmail.com" gibi yazım hataları kayıt ve şifre yenilemede hemen yakalanır)
+EPOSTA_DESENI = re.compile(r"^[^@\s.]+(\.[^@\s.]+)*@([^@\s.]+\.)+[A-Za-z]{2,}$")
 TELEFON_DESENI = re.compile(r"^\+?[0-9 ]{10,16}$")
 TARIH_BICIMI = "%Y-%m-%d"
 TARIH_SAAT_BICIMI = "%Y-%m-%d %H:%M"

@@ -128,3 +128,17 @@ def test_sifremi_unuttum_ekrani_bastan_sona(kont):
     _bul(app, ft.FilledButton, content="Şifremi yenile").on_click(None)
     assert hatalar == [] and app.rota == "/giris" and "yenilendi" in mesajlar[-1]
     assert kont.auth.giris("hasta02@ornek.test", "Unuttum123")[0]
+
+
+def test_sifremi_unuttum_kod_gonderilince_adres_kilitlenir(kont):
+    """Hata #14: kod bir adrese bağlıdır; gönderimden sonra adres değiştirilemez, 'Adresi değiştir' ile açılır."""
+    app, hatalar = _uygulama(kont)
+    app.git("/sifremi-unuttum", eposta="hasta03@ornek.test")
+    _bul(app, ft.FilledButton, content="Kod gönder").on_click(None)
+    eposta = _bul(app, ft.TextField, label="E-posta")
+    assert eposta.read_only and hatalar == []
+    assert any(isinstance(c, ft.Text) and "Kod gönderilen adres: hasta03@ornek.test" in str(c.value)
+               for c in _tum_denetimler(app.page.controls[-1]))
+    _bul(app, ft.TextButton, content="Adresi değiştir").on_click(None)
+    assert not eposta.read_only
+    assert _bul(app, ft.FilledButton, content="Kod gönder")

@@ -131,3 +131,23 @@ def test_sifre_degistirme_tekrar_ve_ayni_sifre_kontrolu(k, v):
         k.auth.parola_degistir(token, "Hasta123", "Hasta123", "Hasta123")
     yeni_token = k.auth.parola_degistir(token, "Hasta123", YENI, YENI)
     assert k.auth.dogrula(yeni_token)
+
+
+# --- Hata #14: "ali.@gmail.com" gibi yazım hatalı adres -------------------------------
+@pytest.mark.parametrize("adres", ["ali.@gmail.com", ".ali@gmail.com", "ali..veli@gmail.com", "ali@gmail..com",
+                                   "ali@.gmail.com"])
+def test_noktali_yazim_hatasi_adres_reddedilir(k, v, adres):
+    with pytest.raises(DogrulamaHatasi, match="Geçerli bir e-posta"):
+        k.sifirlama.kod_gonder(adres)
+
+
+@pytest.mark.parametrize("adres", ["ali.veli@gmail.com", "a_b-c+d@mail.example.com.tr", "H1@ORNEK.TEST"])
+def test_gecerli_adresler_kabul_edilir(adres):
+    from app.core import dogrulama as d
+    assert d.eposta(adres) == adres.lower()
+
+
+def test_gecersiz_kod_mesaji_adresi_hatirlatir(k, v):
+    k.sifirlama.kod_gonder("yok@ornek.test")
+    with pytest.raises(DogrulamaHatasi, match="E-posta adresini"):
+        k.sifirlama.sifirla("yok@ornek.test", "123456", YENI, YENI)
