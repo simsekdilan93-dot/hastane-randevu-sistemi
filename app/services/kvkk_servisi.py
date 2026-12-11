@@ -1,7 +1,7 @@
 """KVKK hakları (6698 sayılı Kanun, md. 11): verilerimi indir ve hesabımı sil (sürüm 1.2).
 
 Veri indirme: hastanın kendisine ait profil, randevu, şikâyet kaydı, bildirim ve bekleme listesi
-verileri tek bir JSON dosyası olarak verilir (taşınabilir, makine tarafından okunabilir biçim).
+verileri okunaklı bir PDF olarak masaüstüne kaydedilir (biçimlendirme: veri_raporu_pdf.py).
 
 Hesap silme = anonimleştirme. Kimliği belirleyen bilgiler (ad, e-posta, telefon, doğum günü/ayı,
 cinsiyet, il, şikâyet metinleri, bildirim alıcı/metinleri) geri döndürülemez şekilde silinir.
@@ -14,7 +14,9 @@ hekimin muayene notları (tıbbi kayıt saklama yükümlülüğü) bozulmaz.
 """
 from __future__ import annotations
 
-import json
+import ctypes
+import sys
+import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
@@ -27,6 +29,7 @@ from app.data.repositories.bekleme_repo import BeklemeListesiRepository
 from app.data.veritabani import Veritabani
 from app.models import Hasta, RandevuDurumu, Rol
 from app.services.randevu_servisi import RandevuServisi
+from app.services.veri_raporu_pdf import pdf_olustur
 from app.services.yetki import yetki
 
 
@@ -36,6 +39,30 @@ def _metin(deger):
     if hasattr(deger, "value"):
         return deger.value
     return deger
+
+
+_MASAUSTU_KIMLIGI = uuid.UUID("{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}")   # Windows FOLDERID_Desktop
+
+
+def masaustu_klasoru() -> Path | None:
+    """Kullanıcının gerçek masaüstü klasörü.
+
+    Windows'ta masaüstü OneDrive'a taşınmış olabilir (ör. OneDrive/Desktop); bu yüzden
+    yol tahmin edilmez, Windows'a sorulur (SHGetKnownFolderPath). Bulunamazsa ~/Desktop denenir.
+    """
+    if sys.platform == "win32":
+        try:
+            kimlik = (ctypes.c_ubyte * 16).from_buffer_copy(_MASAUSTU_KIMLIGI.bytes_le)
+            yol_ptr = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(kimlik), 0, None, ctypes.byref(yol_ptr)) == 0:
+                yol = Path(yol_ptr.value)
+                ctypes.windll.ole32.CoTaskMemFree(yol_ptr)
+                if yol.is_dir():
+                    return yol
+        except (OSError, AttributeError, ValueError):
+            pass
+    yol = Path.home() / "Desktop"
+    return yol if yol.is_dir() else None
 
 
 class KvkkServisi:
@@ -84,14 +111,10 @@ class KvkkServisi:
         }
 
     def dosyaya_yaz(self, aktor: Hasta, klasor: Path | None = None) -> Path:
-        """Dökümü JSON dosyası olarak yazar (varsayılan: kullanıcının İndirilenler klasörü)."""
+        """Dökümü PDF olarak yazar (varsayılan: masaüstü; yoksa veritabanının klasörü)."""
         veri = self.veri_disa_aktar(aktor)
-        klasor = klasor or (Path.home() / "Downloads")
-        if not klasor.is_dir():
-            klasor = Path(self.ayarlar.veritabani_yolu).parent
-        yol = klasor / f"HRYS-verilerim-{self.saat():%Y%m%d-%H%M}.json"
-        yol.write_text(json.dumps(veri, ensure_ascii=False, indent=2), encoding="utf-8")
-        return yol
+        klasor = klasor or masaustu_klasoru() or Path(self.ayarlar.veritabani_yolu).parent
+        return pdf_olustur(veri, klasor / f"HRYS-verilerim-{self.saat():%Y%m%d-%H%M}.pdf")
 
     # ------------------------------------------------------------ hesap silme
     @yetki(Rol.HASTA)

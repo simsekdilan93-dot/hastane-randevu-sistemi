@@ -24,7 +24,7 @@ Aynı kod tabanından **Windows masaüstü uygulaması (exe)** ve **Android uygu
 | İstatistik | 12 | Doluluk, iptal ve gelmeme oranları, saat / gün dağılımı, sıra panosu, CSV dışa aktarma |
 | Bekleme listesi | 1.2 | Boş saat yoksa listeye yazılma; iptal ya da taşımayla yer açılınca sıradaki hastaya bildirim |
 | Doktor yönetimi | 1.2 | Yönetici doktor ekler, çalışma planını düzenler, pasif/aktif yapar (gelecek randevuları korunur) |
-| KVKK | 1.2 | **Verilerimi indir** (JSON) ve **hesabımı sil** (randevular iptal, kişisel veriler anonimleştirilir) |
+| KVKK | 1.2 | **Verilerimi indir** (masaüstüne PDF) ve **hesabımı sil** (randevular iptal, kişisel veriler anonimleştirilir) |
 | Görünüm | 1.2 | **Koyu tema** (tercih saklanır), geniş ekranda kenar çubuğu, telefonda çekmece menü |
 
 ## Hızlı başlangıç
@@ -71,7 +71,7 @@ Belirti ekranındaki **"Yapay zekâ ile değerlendir"** anahtarı bundan sonra e
 ## Testler
 
 ```bash
-python -m pytest        # 241 test, ~10 sn
+python -m pytest        # 243 test, ~10 sn
 ```
 
 Ayrıntılar: [docs/TEST_RAPORU.md](docs/TEST_RAPORU.md). Arayüz duman testi ve ekran görüntüleri:

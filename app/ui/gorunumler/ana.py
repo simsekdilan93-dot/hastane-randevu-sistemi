@@ -254,7 +254,7 @@ class ProfilGorunumu(Gorunum):
         def indir(_):
             yol = self.app.guvenli(self.app.k.kvkk.dosyaya_yaz, a)
             if yol:
-                self.app.mesaj(f"Verileriniz kaydedildi: {yol}")
+                self.app.mesaj(f"Verileriniz PDF olarak kaydedildi: {yol}")
 
         def sil(_):
             parola = ft.TextField(label="Şifreniz", password=True, can_reveal_password=True, autofocus=True)
@@ -293,7 +293,7 @@ class ProfilGorunumu(Gorunum):
         return kart(ft.Column([
             ft.Row([simge_dairesi(ft.Icons.PRIVACY_TIP_OUTLINED, boyut=40), _bolum_basligi("Kişisel verilerim (KVKK)")],
                    spacing=12),
-            ft.Text("Sistemdeki tüm verilerinizin bir kopyasını indirebilir ya da hesabınızı silebilirsiniz.",
+            ft.Text("Sistemdeki tüm verilerinizin bir kopyasını PDF olarak masaüstünüze indirebilir ya da hesabınızı silebilirsiniz.",
                     size=13, color=SOLUK_METIN),
             ft.Row([ft.OutlinedButton("Verilerimi indir", icon=ft.Icons.DOWNLOAD, on_click=indir),
                     ft.TextButton("Hesabımı sil", icon=ft.Icons.DELETE_FOREVER_OUTLINED, on_click=sil,

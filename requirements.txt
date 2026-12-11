@@ -2,6 +2,7 @@
 flet==1.1.4
 flet-desktop==1.1.4      # masaüstü penceresi (exe) için
 anthropic>=2.17,<3       # isteğe bağlı: yapay zekâ yönlendirme (yoksa kural tabanlı çalışır)
+fpdf2>=2.8               # KVKK "Verilerimi indir" PDF'i (Pillow ve fonttools ile gelir)
 
 # Geliştirme
 pytest>=9.0

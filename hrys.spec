@@ -27,16 +27,19 @@ datas = [
     (str(KOK / "app" / "data" / "migrations"), "app/data/migrations"),
     (str(KOK / "assets"), "assets"),
 ]
-datas += collect_data_files("flet")
+datas += collect_data_files("flet") + collect_data_files("fpdf")
 hiddenimports = collect_submodules("flet") + collect_submodules("flet_desktop") + ["anthropic"]
+# PDF (KVKK veri dökümü): fontTools yazı tipi tablolarını çalışma anında adıyla içe aktarır
+hiddenimports += collect_submodules("fpdf") + collect_submodules("fontTools.ttLib") + collect_submodules("fontTools.subset")
 
 a = Analysis(
     ["main.py"],
     pathex=[str(KOK)],
     datas=datas,
     hiddenimports=hiddenimports,
-    # PIL/resvg/tkinter/cookiecutter: flet-cli (APK aracı) bağımlılıkları; uygulama kullanmaz
-    excludes=["pytest", "tkinter", "_tkinter", "tests", "tools", "PIL", "resvg_py", "cookiecutter", "flet_cli"],
+    # resvg/tkinter/cookiecutter: flet-cli (APK aracı) bağımlılıkları; uygulama kullanmaz.
+    # PIL artık dışlanmaz: fpdf2 (PDF) Pillow'u içe aktarır.
+    excludes=["pytest", "tkinter", "_tkinter", "tests", "tools", "resvg_py", "cookiecutter", "flet_cli"],
     noarchive=False,
 )
 # flet-cli kuruluysa onun PyInstaller hook'u istemciyi bir de zip olarak pakete ekler (~44 MB).

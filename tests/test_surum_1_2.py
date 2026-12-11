@@ -212,10 +212,28 @@ def test_verilerimi_indir(k, v, saat, tmp_path):
     assert veri["profil"]["eposta"] == "h1@ornek.test" and len(veri["randevular"]) == 1
     assert veri["randevular"][0]["durum_gecmisi"][0]["yeni"] == "planlandi"
     yol = k.kvkk.dosyaya_yaz(v.hasta1, tmp_path)
-    assert yol.exists() and "h1@ornek.test" in yol.read_text(encoding="utf-8")
+    assert yol.suffix == ".pdf" and yol.read_bytes().startswith(b"%PDF") and yol.stat().st_size > 1000
     with pytest.raises(YetkisizErisimHatasi):
         k.kvkk.veri_disa_aktar(v.yonetici)
 
+
+
+def test_veri_pdf_varsayilan_olarak_masaustune_yazilir(k, v, tmp_path, monkeypatch):
+    import app.services.kvkk_servisi as kvkk
+    monkeypatch.setattr(kvkk, "masaustu_klasoru", lambda: tmp_path)
+    yol = k.kvkk.dosyaya_yaz(v.hasta1)
+    assert yol.parent == tmp_path and yol.name.startswith("HRYS-verilerim-") and yol.suffix == ".pdf"
+
+
+def test_veri_pdf_yazi_tipi_yoksa_da_uretilir(tmp_path, monkeypatch):
+    """Türkçe yazı tipi bulunamayan sistemde (ör. bazı Linux/Android) PDF yine üretilir."""
+    import app.services.veri_raporu_pdf as rapor
+    monkeypatch.setattr(rapor, "YAZI_TIPI_ADAYLARI", [])
+    veri = {"olusturma": "2026-12-11 12:00", "profil": {"ad": "Şükrü", "soyad": "Güneş", "il": "İzmir"},
+            "randevular": [{"no": 1, "baslangic": "2026-12-20 09:00", "bolum": "Göğüs Hastalıkları", "durum": "iptal",
+                            "durum_gecmisi": [{"zaman": "2026-12-11 10:00", "eski": None, "yeni": "planlandi"}]}]}
+    yol = rapor.pdf_olustur(veri, tmp_path / "rapor.pdf")
+    assert yol.read_bytes().startswith(b"%PDF")
 
 def test_hesap_silme_anonimlestirir(k, v, saat):
     _ankaraya_bagla(k)

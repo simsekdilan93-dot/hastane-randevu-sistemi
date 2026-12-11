@@ -1,6 +1,6 @@
 # Test Raporu (Hafta 13)
 
-**Araç:** pytest · **Komut:** `python -m pytest` · **Sonuç:** **241 test, 241 geçti, 0 kaldı** (~5–10 sn)
+**Araç:** pytest · **Komut:** `python -m pytest` · **Sonuç:** **243 test, 243 geçti, 0 kaldı** (~5–10 sn)
 
 ## Test dağılımı
 
@@ -15,7 +15,7 @@
 | `test_sehir_ve_poliklinik.py` | 25 | 81 il ve hastane, her ilde her poliklinik, `tamamla` tekrar çalıştırılabilirlik, il filtresi (doktor, ilk boş saat, istatistik), Türkçe sıralama, yeni polikliniklere yönlendirme, iptal nedeni |
 | `test_arayuz_duman.py` | 12 | Her rolün her sayfası (masaüstü ve telefon genişliği), iptal penceresi; düğmelere basılarak baştan sona "Şifremi unuttum", kayıt sonrası e-posta doğrulama, saat değiştirme, KVKK silme penceresi ve koyu tema, yöneticinin doktor ekleyip planını düzenlemesi; pencere açılmaz |
 | `test_parola_sifirlama.py` | 21 | Şifremi unuttum kuralları S1–S5 (hesap numaralandırma, kod özeti, süre, deneme sınırı, bekleme, oturum kapatma), SMS kanalı, Profil'den şifre değiştirme |
-| `test_surum_1_2.py` | 27 | E-posta doğrulama (E1–E5), resmî tatil ve arife (K10), saat değiştirme (K11), bekleme listesi (B1–B4), KVKK veri indirme ve hesap silme (V1–V3), doktor yönetimi (P1–P4) |
+| `test_surum_1_2.py` | 29 | E-posta doğrulama (E1–E5), resmî tatil ve arife (K10), saat değiştirme (K11), bekleme listesi (B1–B4), KVKK veri indirme (PDF, masaüstü) ve hesap silme (V1–V3), doktor yönetimi (P1–P4) |
 
 ## Birim testleri ve entegrasyon testleri
 

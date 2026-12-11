@@ -85,7 +85,7 @@ ve şifre sıfırlama kodlarının gerçekten hesabın sahibine gittiği bilinir
 Kod: `app/services/kvkk_servisi.py` · Arayüz: Profil > "Kişisel verilerim (KVKK)"
 
 - **Verilerimi indir** (KVKK m.11, bilgi talep hakkı): profil, randevular ve durum geçmişleri, şikâyet kayıtları,
-  bildirimler ve bekleme listesi tek bir JSON dosyasına yazılır (`İndirilenler/HRYS-verilerim-…json`). Parola özeti,
+  bildirimler ve bekleme listesi okunaklı bir PDF olarak masaüstüne yazılır (`HRYS-verilerim-…pdf`; masaüstü OneDrive klasöründe olsa da Windows'a sorularak bulunur). Parola özeti,
   oturum ve kod özetleri dosyaya **girmez**.
 - **Hesabımı sil:**
 
