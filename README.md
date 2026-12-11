@@ -129,6 +129,7 @@ main.py          giriş noktası
 | Belge | İçerik |
 |---|---|
 | [MIMARI.md](docs/MIMARI.md) | Teknoloji seçimi, katmanlar, akış diyagramları, OOP desenleri |
+| [KOD_HARITASI.md](docs/KOD_HARITASI.md) | **Tüm kod, ne nerede:** her dosyanın katmanı, görevi, sınıfları; kodun tamamı `docs/kodlar/` altında (`python tools/kodlari_topla.py` ile güncellenir) |
 | [NESNE_KAVRAMLARI.md](docs/NESNE_KAVRAMLARI.md) | Kalıtım, kapsülleme, çok biçimlilik, soyutlama: projede nerede (kod + açıklama); canlı gösterim `python tools/nesne_ornekleri.py` |
 | [ER_DIYAGRAMI.md](docs/ER_DIYAGRAMI.md) | Varlık-ilişki modeli, normalizasyon |
 | [VERITABANI.md](docs/VERITABANI.md) | Migration, indeksler, transaction, sentetik veri |
